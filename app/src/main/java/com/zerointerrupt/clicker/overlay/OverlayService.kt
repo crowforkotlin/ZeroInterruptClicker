@@ -640,7 +640,20 @@ class OverlayService : Service(), ControlBarView.Listener {
             overlayWindowManager.showOrUpdateTunePanel(forceShow = true)
         }
     }
-
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // 检测到用户在最近任务中划掉 App 卡片，立刻清理悬浮球、停止连点并释放底层
+        AppLogStore.i("OVERLAY", "检测到划掉后台任务，自动清理悬浮窗与连点状态")
+        playbackController.stopClicking()
+        macroRecordOverlay?.dismissAll()
+        macroRecordOverlay = null
+        quickTriggerManager?.dismissAll()
+        OverlayStateHub.setActiveQuickTriggerPresetIds(emptySet() )
+        if (normalOverlayAttached) {
+            detachNormalOverlayOnly()
+        }
+        stopSelfSafe()
+        super.onTaskRemoved(rootIntent)
+    }
     override fun onDestroy() {
         isServiceRunning = false
         isCurrentlyForeground = false
