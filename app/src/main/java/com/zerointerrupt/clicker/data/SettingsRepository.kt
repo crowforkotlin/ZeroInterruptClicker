@@ -72,7 +72,7 @@ class SettingsRepository(context: Context) {
                     jitterRadiusPx = 4.0f,
                     lockedAnchorAlpha = ClickGlobalSettings.DEFAULT_LOCKED_ALPHA,
                     anchorSizeScale = ClickGlobalSettings.DEFAULT_ANCHOR_SIZE_SCALE,
-                    autoLockOnStart = true,
+                    autoLockOnStart = false,
                     autoCollapseBar = false,
                     showMacroTrajectories = true
                 )

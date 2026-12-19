@@ -102,7 +102,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             microJitter = true,
             jitterRadiusPx = 4.0f,
             lockedAnchorAlpha = ClickGlobalSettings.DEFAULT_LOCKED_ALPHA,
-            autoLockOnStart = true,
+            autoLockOnStart = false,
             autoCollapseBar = false,
             showMacroTrajectories = true,
             presets = emptyList(),

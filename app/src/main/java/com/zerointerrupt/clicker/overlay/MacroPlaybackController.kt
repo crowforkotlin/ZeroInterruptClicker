@@ -116,7 +116,8 @@ internal class MacroPlaybackController(
             return
         }
 
-        if (host.normalOverlayAttached && !host.isLocked) {
+        val settings = ClickConfigStore.loadSettings(context)
+        if (host.normalOverlayAttached && !host.isLocked && settings.autoLockOnStart) {
             val startTask = Runnable {
                 pendingAutoLockStartRunnable = null
                 pendingQuickTriggerPresetId = null
@@ -255,7 +256,9 @@ internal class MacroPlaybackController(
                 Toast.LENGTH_SHORT
             ).show()
         }
-        if (host.normalOverlayAttached && !host.isLocked) {
+        if (host.normalOverlayAttached && !host.isLocked &&
+            ClickConfigStore.loadSettings(context).autoLockOnStart
+        ) {
             host.applyLockMode(true)
         }
         startClicking()
@@ -352,10 +355,11 @@ internal class MacroPlaybackController(
         if (isClicking) {
             stopClicking()
         }
-        if (host.normalOverlayAttached && !host.isLocked) {
-            // Must lock normal overlay anchors before injecting touches; otherwise unlocked
-            // touchable AnchorPointView windows intercept high-frequency clicks and spam
-            // WindowManager with tune-panel add/remove calls until the UI thread freezes.
+        val settings = ClickConfigStore.loadSettings(context)
+        if (host.normalOverlayAttached && !host.isLocked && settings.autoLockOnStart) {
+            // Must lock normal overlay anchors before injecting touches when auto-lock is enabled;
+            // otherwise unlocked touchable AnchorPointView windows intercept high-frequency clicks
+            // and spam WindowManager with tune-panel add/remove calls until the UI thread freezes.
             val startTask = Runnable {
                 pendingAutoLockStartRunnable = null
                 pendingQuickTriggerPresetId = null

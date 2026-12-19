@@ -26,7 +26,7 @@ data class GitHubReleaseInfo(
 )
 
 object GitHubUpdateChecker {
-    private const val REPO_OWNER = "CHen-YU-ZhoU"
+    private const val REPO_OWNER = "crowforkotlin"
     private const val REPO_NAME = "ZeroInterruptClicker"
     private const val REPO_PATH = "$REPO_OWNER/$REPO_NAME"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/$REPO_PATH/releases/latest"
@@ -47,6 +47,15 @@ object GitHubUpdateChecker {
         "https://gh.llkk.cc/",
         "https://mirror.ghproxy.com/"
     )
+
+    private val ABI_NAME_TOKENS = listOf("arm64", "armeabi", "x86")
+
+    private fun pickPreferredApk(candidates: List<Pair<String, String>>): Pair<String, String>? {
+        if (candidates.isEmpty()) return null
+        return candidates.firstOrNull { (name, _) ->
+            ABI_NAME_TOKENS.none { token -> name.contains(token, ignoreCase = true) }
+        } ?: candidates.first()
+    }
 
     private const val PREF_NAME = "clicker_update_prefs"
     private const val KEY_IGNORED_TAG = "ignored_tag"
@@ -161,8 +170,7 @@ object GitHubUpdateChecker {
         val body = json.optString("body", "").trim()
         val htmlUrl = json.optString("html_url", RELEASES_PAGE_URL).trim().ifBlank { RELEASES_PAGE_URL }
 
-        var apkUrl: String? = null
-        var apkName: String? = null
+        val apkCandidates = mutableListOf<Pair<String, String>>()
         val assets = json.optJSONArray("assets")
         if (assets != null) {
             for (i in 0 until assets.length()) {
@@ -170,12 +178,13 @@ object GitHubUpdateChecker {
                 val name = asset.optString("name", "")
                 val dl = asset.optString("browser_download_url", "")
                 if (name.endsWith(".apk", ignoreCase = true) && dl.isNotBlank()) {
-                    apkUrl = dl
-                    apkName = name
-                    break
+                    apkCandidates += name to dl
                 }
             }
         }
+        val apkAsset = pickPreferredApk(apkCandidates)
+        val apkName = apkAsset?.first
+        val apkUrl = apkAsset?.second
 
         return GitHubReleaseInfo(
             tagName = tagName,
@@ -397,8 +406,13 @@ object GitHubUpdateChecker {
                 """href="(/$REPO_OWNER/$REPO_NAME/releases/download/[^"]+\.apk)"""",
                 RegexOption.IGNORE_CASE
             )
-            val relPath = apkRegex.find(resp.body)?.groupValues?.getOrNull(1) ?: return null to null
-            val fileName = decodeUrlSegment(relPath.substringAfterLast('/'))
+            val apkCandidates = apkRegex.findAll(resp.body).mapNotNull { match ->
+                val relPath = match.groupValues.getOrNull(1) ?: return@mapNotNull null
+                val fileName = decodeUrlSegment(relPath.substringAfterLast('/'))
+                fileName to relPath
+            }.toList()
+            val chosen = pickPreferredApk(apkCandidates) ?: return null to null
+            val (fileName, relPath) = chosen
             "https://github.com$relPath" to fileName.ifBlank { null }
         } catch (_: Throwable) {
             null to null

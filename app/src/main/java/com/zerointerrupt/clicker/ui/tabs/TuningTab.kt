@@ -301,6 +301,17 @@ private fun InteractionTuningCard(
             )
 
             SettingSwitchRow(
+                title = "运行后自动上锁",
+                checked = state.autoLockOnStart,
+                onCheckedChange = callbacks.onAutoLockChange
+            )
+            Text(
+                text = "开启后点击运行会自动锁定锚点；关闭后运行与停止后均可直接拖拽锚点",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+
+            SettingSwitchRow(
                 title = "启动后贴边收起",
                 checked = state.autoCollapseBar,
                 onCheckedChange = callbacks.onAutoCollapseChange

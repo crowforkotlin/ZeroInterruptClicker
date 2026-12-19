@@ -1,8 +1,7 @@
 # 零断触连点器 (ZeroInterruptClicker)
 
-> [!WARNING]
-> **项目状态：不再维护（Unmaintained / Archived）**
-> 本项目已停止维护与更新，不再处理 Issue / PR。如需下载稳定可用版本，请直接使用 **[v2.5.4](https://github.com/CHen-YU-ZhoU/ZeroInterruptClicker/releases/tag/v2.5.4)**；本仓库源码现已采用 **MIT License** 开源，欢迎自行 Fork 与二次开发。
+> [!NOTE]
+> 本项目现由 Fork 仓库 **[crowforkotlin/ZeroInterruptClicker](https://github.com/crowforkotlin/ZeroInterruptClicker)** 继续维护并发布新版本，源码采用 **MIT License** 开源。
 
 面向 Android 手游与平板多指交互场景设计的 **硬件级零断触自动化连点工具**。基于 **Shizuku 特权服务 + Native C++ `TouchMux` (`/dev/uinput` 多点触控硬件合流)** 架构，结合 **Material Design 3（Material You 动态取色 + 日夜自适应）** 主界面与**三态可折叠贴边悬浮胶囊**，实现左手摇杆持续移动、右手视野滑动与自动连点并发注入互不打断。
 
@@ -66,6 +65,11 @@ flowchart LR
 # 编译 Debug 与 Release APK
 ./gradlew :app:assembleDebug :app:assembleRelease
 ```
+
+### Release 打包与发布
+- `./gradlew :app:assembleRelease` 同时生成多架构通用包 (`app-universal-release.apk`) 与单架构包 (`app-arm64-v8a-release.apk`、`app-x86_64-release.apk`)。
+- 执行 `bash scripts/package-release.sh v2.5.5` 将产物重命名到 `build/release-apks/`：`ZeroInterruptClicker-v2.5.5.apk`（多架构）、`ZeroInterruptClicker-v2.5.5-arm64-v8a.apk`、`ZeroInterruptClicker-v2.5.5-x86_64.apk`。
+- 推送 `v*` Tag 会触发 `.github/workflows/release.yml` 自动构建并发布 GitHub Release。
 
 ---
 

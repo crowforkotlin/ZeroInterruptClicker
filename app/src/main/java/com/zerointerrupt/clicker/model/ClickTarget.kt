@@ -541,7 +541,7 @@ data class ClickGlobalSettings(
     val defaultMicroJitter: Boolean = true,
     val jitterRadiusPx: Float = 4.0f,
     val selfCheckPassed: Boolean = false,
-    val autoLockOnStart: Boolean = true,
+    val autoLockOnStart: Boolean = false,
     val autoCollapseBar: Boolean = false,
     val showMacroTrajectories: Boolean = true,
     val lockedAnchorAlpha: Float = DEFAULT_LOCKED_ALPHA,
@@ -635,6 +635,7 @@ object ClickConfigStore {
     private const val KEY_JITTER_RADIUS = "jitter_radius_px"
     private const val KEY_SELF_CHECK_PASSED = "self_check_passed"
     private const val KEY_AUTO_LOCK_ON_START = "auto_lock_on_start"
+    private const val KEY_AUTO_LOCK_DEFAULT_OFF_MIGRATED = "auto_lock_on_start_default_off_migrated"
     private const val KEY_AUTO_COLLAPSE_BAR = "auto_collapse_bar"
     private const val KEY_SHOW_MACRO_TRAJECTORIES = "show_macro_trajectories"
     private const val KEY_LOCKED_ANCHOR_ALPHA = "locked_anchor_alpha"
@@ -706,6 +707,15 @@ object ClickConfigStore {
         val rawTapTrigger = prefs.getBoolean(KEY_TARGET_TAP_TRIGGER, false)
         val safeLongPressTrigger = rawLongPressTrigger
         val safeTapTrigger = if (safeLongPressTrigger) false else rawTapTrigger
+        val autoLockOnStart = if (prefs.getBoolean(KEY_AUTO_LOCK_DEFAULT_OFF_MIGRATED, false)) {
+            prefs.getBoolean(KEY_AUTO_LOCK_ON_START, false)
+        } else {
+            prefs.edit()
+                .putBoolean(KEY_AUTO_LOCK_ON_START, false)
+                .putBoolean(KEY_AUTO_LOCK_DEFAULT_OFF_MIGRATED, true)
+                .apply()
+            false
+        }
         return ClickGlobalSettings(
             defaultIntervalMs = defInterval,
             defaultPressDurationMs = defPress,
@@ -715,7 +725,7 @@ object ClickConfigStore {
             defaultMicroJitter = prefs.getBoolean(KEY_DEFAULT_JITTER, true),
             jitterRadiusPx = prefs.getFloat(KEY_JITTER_RADIUS, 4.0f).coerceIn(0f, 16f),
             selfCheckPassed = prefs.getBoolean(KEY_SELF_CHECK_PASSED, false),
-            autoLockOnStart = true,
+            autoLockOnStart = autoLockOnStart,
             autoCollapseBar = prefs.getBoolean(KEY_AUTO_COLLAPSE_BAR, false),
             showMacroTrajectories = prefs.getBoolean(KEY_SHOW_MACRO_TRAJECTORIES, true),
             lockedAnchorAlpha = prefs.getFloat(KEY_LOCKED_ANCHOR_ALPHA, ClickGlobalSettings.DEFAULT_LOCKED_ALPHA)
@@ -757,7 +767,8 @@ object ClickConfigStore {
             .putBoolean(KEY_DEFAULT_JITTER, settings.defaultMicroJitter)
             .putFloat(KEY_JITTER_RADIUS, settings.jitterRadiusPx.coerceIn(0f, 16f))
             .putBoolean(KEY_SELF_CHECK_PASSED, settings.selfCheckPassed)
-            .putBoolean(KEY_AUTO_LOCK_ON_START, true)
+            .putBoolean(KEY_AUTO_LOCK_ON_START, settings.autoLockOnStart)
+            .putBoolean(KEY_AUTO_LOCK_DEFAULT_OFF_MIGRATED, true)
             .putBoolean(KEY_AUTO_COLLAPSE_BAR, settings.autoCollapseBar)
             .putBoolean(KEY_SHOW_MACRO_TRAJECTORIES, settings.showMacroTrajectories)
             .putFloat(
