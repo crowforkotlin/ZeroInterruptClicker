@@ -69,7 +69,7 @@ flowchart LR
 
 ### Release 打包与发布
 - `./gradlew :app:assembleRelease` 同时生成多架构通用包 (`app-universal-release.apk`) 与单架构包 (`app-arm64-v8a-release.apk`、`app-x86_64-release.apk`)。
-- 执行 `bash scripts/package-release.sh v2.5.7` 将产物重命名到 `build/release-apks/`：`ZeroInterruptClicker-v2.5.7.apk`（多架构）、`ZeroInterruptClicker-v2.5.7-arm64-v8a.apk`、`ZeroInterruptClicker-v2.5.7-x86_64.apk`。
+- 执行 `bash scripts/package-release.sh v2.5.8` 将产物重命名到 `build/release-apks/`：`ZeroInterruptClicker-v2.5.8.apk`（多架构）、`ZeroInterruptClicker-v2.5.8-arm64-v8a.apk`、`ZeroInterruptClicker-v2.5.8-x86_64.apk`。
 - 推送 `v*` Tag 会触发 `.github/workflows/release.yml` 自动构建并发布 GitHub Release。
 
 ---
