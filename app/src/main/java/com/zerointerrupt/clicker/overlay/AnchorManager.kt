@@ -44,6 +44,11 @@ internal class AnchorManager(
     var showMacroTrajectoriesPref: Boolean = true
     var isLocked: Boolean = false
 
+    // When false (auto-lock off) the user can normally drag anchors. During playback the injected
+    // touches would be intercepted by those touchable anchor windows, so they are switched to
+    // click-through for the duration of the run and restored when playback stops.
+    private var runtimeClickThrough: Boolean = false
+
     private val anchorViews = LinkedHashMap<Int, AnchorPointView>()
     private val anchorLps = LinkedHashMap<Int, WindowManager.LayoutParams>()
     private val endAnchorViews = LinkedHashMap<Int, AnchorPointView>()
@@ -56,6 +61,52 @@ internal class AnchorManager(
     private var hybridTouchFeedbackActive: Boolean = false
 
     fun shouldHideCurrentMacroOverlay(): Boolean = !showMacroTrajectoriesPref
+
+    /**
+     * Temporarily makes anchor windows non-touchable (FLAG_NOT_TOUCHABLE) while playback injects
+     * touches, without changing the user's lock state. Calling with false restores touchability
+     * for unlocked anchors so they can be dragged again.
+     */
+    fun setRuntimeClickThrough(enabled: Boolean) {
+        if (runtimeClickThrough == enabled) return
+        runtimeClickThrough = enabled
+        applyAnchorTouchability()
+    }
+
+    private fun anchorTouchable(): Boolean = !isLocked && !runtimeClickThrough
+
+    private fun applyTouchableFlag(lp: WindowManager.LayoutParams, touchable: Boolean): Boolean {
+        val want = if (touchable) {
+            lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        if (want == lp.flags) return false
+        lp.flags = want
+        return true
+    }
+
+    private fun applyAnchorTouchability() {
+        val touchable = anchorTouchable()
+        for ((id, view) in anchorViews) {
+            val lp = anchorLps[id] ?: continue
+            if (applyTouchableFlag(lp, touchable)) {
+                try {
+                    windowManager.updateViewLayout(view, lp)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        for ((id, view) in endAnchorViews) {
+            val lp = endAnchorLps[id] ?: continue
+            if (applyTouchableFlag(lp, touchable)) {
+                try {
+                    windowManager.updateViewLayout(view, lp)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
 
     fun refreshSystemShowTouchesSetting() {
         systemShowTouchesEnabled = try {
@@ -242,7 +293,7 @@ internal class AnchorManager(
             val lp = windowHelper.createBaseOverlayParams(
                 view.viewSizePx,
                 view.viewSizePx,
-                touchable = !isLocked
+                touchable = anchorTouchable()
             ).apply {
                 x = (target.x - view.halfSizePx).roundToInt()
                 y = (target.y - view.halfSizePx).roundToInt()
@@ -270,7 +321,7 @@ internal class AnchorManager(
                 val endLp = windowHelper.createBaseOverlayParams(
                     endView.viewSizePx,
                     endView.viewSizePx,
-                    touchable = !isLocked
+                    touchable = anchorTouchable()
                 ).apply {
                     x = (target.endX - endView.halfSizePx).roundToInt()
                     y = (target.endY - endView.halfSizePx).roundToInt()

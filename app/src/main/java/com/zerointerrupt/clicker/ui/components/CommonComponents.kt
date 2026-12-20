@@ -38,8 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -1347,7 +1347,7 @@ fun BatchDeletePresetsDialog(
                                         modifier = Modifier.size(30.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                                            imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                             contentDescription = if (expanded) "收起子方案" else "展开子方案",
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1549,7 +1549,7 @@ fun PresetTreeFreezeDialog(
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Icon(
-                                                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                                                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                 contentDescription = if (expanded) "收起子方案" else "展开子方案",
                                                 modifier = Modifier.size(18.dp),
                                                 tint = cs.onSurfaceVariant
@@ -1681,7 +1681,7 @@ fun PresetTreeFreezeDialog(
                                                 modifier = Modifier.size(30.dp)
                                             ) {
                                                 Icon(
-                                                    imageVector = if (groupExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                                                    imageVector = if (groupExpanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                     contentDescription = if (groupExpanded) "收起方案组" else "展开方案组",
                                                     modifier = Modifier.size(18.dp),
                                                     tint = cs.onSurfaceVariant
@@ -2237,7 +2237,8 @@ fun TargetEditDialog(
                         ex, ey, swipeDur, repeatCount,
                         if (actionType == ActionType.SUB_PRESET) refPresetId else "",
                         subDur,
-                        triggerTargetZone
+                        // Trigger zones apply to TAP/HOLD only; keep SWIPE/SUB_PRESET data clean.
+                        if (actionType == ActionType.TAP || actionType == ActionType.HOLD) triggerTargetZone else false
                     )
                     onDismiss()
                 }

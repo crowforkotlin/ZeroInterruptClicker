@@ -126,6 +126,9 @@ object LocalRpcServer {
         )
     }
 
+    private fun injectError(): String =
+        if (!ShizukuController.isServiceConnected()) "shizuku_not_connected" else "inject_unavailable"
+
     private fun readBoundedLine(input: java.io.InputStream, maxBytes: Int): String? {
         val buf = java.io.ByteArrayOutputStream(256)
         var b: Int
@@ -227,7 +230,7 @@ object LocalRpcServer {
                 } else {
                     val sent = ShizukuController.rpcTap(x, y, dur)
                     resp.put("ok", sent)
-                    if (!sent) resp.put("error", "shizuku_not_connected")
+                    if (!sent) resp.put("error", injectError())
                 }
             }
             "swipe" -> {
@@ -241,7 +244,7 @@ object LocalRpcServer {
                 } else {
                     val sent = ShizukuController.rpcSwipe(x1, y1, x2, y2, dur)
                     resp.put("ok", sent)
-                    if (!sent) resp.put("error", "shizuku_not_connected")
+                    if (!sent) resp.put("error", injectError())
                 }
             }
             "hold_down" -> {
@@ -253,7 +256,7 @@ object LocalRpcServer {
                 } else {
                     val sent = ShizukuController.rpcHold(holdId, true, x, y)
                     resp.put("ok", sent)
-                    if (!sent) resp.put("error", "shizuku_not_connected")
+                    if (!sent) resp.put("error", injectError())
                 }
             }
             "hold_up" -> {
@@ -262,7 +265,7 @@ object LocalRpcServer {
                 val y = req.optDouble("y", 0.0).toFloat()
                 val sent = ShizukuController.rpcHold(holdId, false, x, y)
                 resp.put("ok", sent)
-                if (!sent) resp.put("error", "shizuku_not_connected")
+                if (!sent) resp.put("error", injectError())
             }
             "start" -> {
                 if (OverlayStateHub.overlayVisible.value || Settings.canDrawOverlays(context)) {

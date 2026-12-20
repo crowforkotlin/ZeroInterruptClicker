@@ -1,7 +1,9 @@
 package com.zerointerrupt.clicker.model
 
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.zerointerrupt.clicker.data.SettingsRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -83,6 +85,8 @@ class ClickConfigStoreTest {
             val key = name ?: "default"
             return prefsMap.getOrPut(key) { InMemorySharedPreferences() }
         }
+
+        override fun getApplicationContext(): Context = this
     }
 
     private fun newContext(): FakeStorageContext = FakeStorageContext(tempFolder.newFolder())
@@ -399,5 +403,66 @@ class ClickConfigStoreTest {
         assertEquals(1, idx2)
         assertEquals(3, total2)
         assertEquals(p5.id, next2.id)
+    }
+
+    @Test
+    fun tuningTierSwitch_preservesCustomValues() {
+        val repo = SettingsRepository(newContext())
+        repo.updateSettings(
+            mutate = {
+                it.copy(
+                    tuningTier = ClickGlobalSettings.TIER_CUSTOM,
+                    defaultIntervalMs = 100L,
+                    defaultPressDurationMs = 30L,
+                    customIntervalMs = 100L,
+                    customPressDurationMs = 30L
+                )
+            }
+        )
+        val fast = repo.applyTuningTier(ClickGlobalSettings.TIER_FAST)
+        assertEquals(ClickGlobalSettings.FAST_INTERVAL_MS, fast.defaultIntervalMs)
+        assertEquals(ClickGlobalSettings.FAST_PRESS_MS, fast.defaultPressDurationMs)
+
+        val back = repo.applyTuningTier(ClickGlobalSettings.TIER_CUSTOM)
+        assertEquals(ClickGlobalSettings.TIER_CUSTOM, back.tuningTier)
+        assertEquals(100L, back.defaultIntervalMs)
+        assertEquals(30L, back.defaultPressDurationMs)
+        assertEquals(100L, back.customIntervalMs)
+        assertEquals(30L, back.customPressDurationMs)
+    }
+
+    @Test
+    fun loadSettings_freshInstallUsesCustomDefaultsAndAutoLockOff() {
+        val ctx = newContext()
+        val settings = ClickConfigStore.loadSettings(ctx)
+        assertEquals(ClickGlobalSettings.TIER_CUSTOM, settings.tuningTier)
+        assertEquals(ClickTarget.DEFAULT_INTERVAL_MS, settings.defaultIntervalMs)
+        assertEquals(ClickTarget.DEFAULT_PRESS_DURATION_MS, settings.defaultPressDurationMs)
+        assertFalse(settings.autoLockOnStart)
+    }
+
+    @Test
+    fun resetTuningDefaults_matchesFreshInstallDefaults() {
+        val ctx = newContext()
+        val repo = SettingsRepository(ctx)
+        repo.applyTuningTier(ClickGlobalSettings.TIER_FAST)
+        repo.updateSettings(
+            mutate = { it.copy(autoLockOnStart = true, autoCollapseBar = true, showMacroTrajectories = false) },
+            syncTapPresets = true
+        )
+        val reset = repo.resetTuningDefaults()
+        val fresh = ClickConfigStore.loadSettings(ctx)
+
+        assertEquals(fresh.tuningTier, reset.tuningTier)
+        assertEquals(fresh.defaultIntervalMs, reset.defaultIntervalMs)
+        assertEquals(fresh.defaultPressDurationMs, reset.defaultPressDurationMs)
+        assertEquals(ClickGlobalSettings.TIER_CUSTOM, reset.tuningTier)
+        assertEquals(ClickTarget.DEFAULT_INTERVAL_MS, reset.defaultIntervalMs)
+        assertEquals(ClickTarget.DEFAULT_PRESS_DURATION_MS, reset.defaultPressDurationMs)
+        assertEquals(ClickTarget.DEFAULT_INTERVAL_MS, reset.customIntervalMs)
+        assertEquals(ClickTarget.DEFAULT_PRESS_DURATION_MS, reset.customPressDurationMs)
+        assertFalse(reset.autoLockOnStart)
+        assertFalse(reset.autoCollapseBar)
+        assertTrue(reset.showMacroTrajectories)
     }
 }

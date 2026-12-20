@@ -1154,52 +1154,70 @@ class TouchMuxUserService() : ITouchMuxService.Stub() {
         }
     }
 
-    override fun injectRpcTap(x: Float, y: Float, durationMs: Long) {
+    override fun injectRpcTap(x: Float, y: Float, durationMs: Long): Boolean {
         val dur = durationMs.coerceIn(8L, 10_000L)
         if (isNativeMode(currentMode.get()) && nativeLoaded.get() && nativeGetState() == NATIVE_STATE_RUNNING_GRABBED) {
             nativeInjectRpcTap(x, y, dur)
-            return
+            return true
         }
-        if (!ensureFallbackInjectorReady()) return
-        rpcFallbackExecutor.execute {
-            val ptr = rpcFallbackPressDown(keyTag = -1, x = x, y = y)
-            ptr.releaseTask = rpcFallbackExecutor.schedule(
-                { rpcFallbackReleasePointer(ptr) },
-                dur,
-                TimeUnit.MILLISECONDS
-            )
+        if (!ensureFallbackInjectorReady()) return false
+        return try {
+            rpcFallbackExecutor.execute {
+                val ptr = rpcFallbackPressDown(keyTag = -1, x = x, y = y)
+                ptr.releaseTask = rpcFallbackExecutor.schedule(
+                    { rpcFallbackReleasePointer(ptr) },
+                    dur,
+                    TimeUnit.MILLISECONDS
+                )
+            }
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
-    override fun injectRpcSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long) {
+    override fun injectRpcSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {
         val dur = durationMs.coerceIn(8L, 15_000L)
         if (isNativeMode(currentMode.get()) && nativeLoaded.get() && nativeGetState() == NATIVE_STATE_RUNNING_GRABBED) {
             nativeInjectRpcSwipe(x1, y1, x2, y2, dur)
-            return
+            return true
         }
-        if (!ensureFallbackInjectorReady()) return
-        rpcFallbackExecutor.execute {
-            val downTime = SystemClock.uptimeMillis()
-            val ids = IntArray(1) { 9 }
-            val xs = FloatArray(1) { x1 }
-            val ys = FloatArray(1) { y1 }
-            val ps = FloatArray(1) { 0.16f }
-            val ss = FloatArray(1) { 0.16f }
-            injectMotionFrameZeroGc(downTime, downTime, MotionEvent.ACTION_DOWN, 1, ids, xs, ys, ps, ss)
-            val steps = (dur / 8L).toInt().coerceAtLeast(2)
-            for (s in 1..steps) {
-                try {
-                    Thread.sleep(8L)
-                } catch (_: InterruptedException) {
-                    break
+        if (!ensureFallbackInjectorReady()) return false
+        return try {
+            rpcFallbackExecutor.execute {
+                val downTime = SystemClock.uptimeMillis()
+                val ids = IntArray(1) { 9 }
+                val xs = FloatArray(1) { x1 }
+                val ys = FloatArray(1) { y1 }
+                val ps = FloatArray(1) { 0.16f }
+                val ss = FloatArray(1) { 0.16f }
+                injectMotionFrameZeroGc(downTime, downTime, MotionEvent.ACTION_DOWN, 1, ids, xs, ys, ps, ss)
+                val steps = (dur / 8L).toInt().coerceAtLeast(2)
+                for (s in 1..steps) {
+                    try {
+                        Thread.sleep(8L)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                    val t = s.toFloat() / steps.toFloat()
+                    xs[0] = x1 + (x2 - x1) * t
+                    ys[0] = y1 + (y2 - y1) * t
+                    injectMotionFrameZeroGc(
+                        downTime,
+                        SystemClock.uptimeMillis(),
+                        MotionEvent.ACTION_MOVE,
+                        1,
+                        ids,
+                        xs,
+                        ys,
+                        ps,
+                        ss
+                    )
                 }
-                val t = s.toFloat() / steps.toFloat()
-                xs[0] = x1 + (x2 - x1) * t
-                ys[0] = y1 + (y2 - y1) * t
                 injectMotionFrameZeroGc(
                     downTime,
                     SystemClock.uptimeMillis(),
-                    MotionEvent.ACTION_MOVE,
+                    MotionEvent.ACTION_UP,
                     1,
                     ids,
                     xs,
@@ -1208,36 +1226,33 @@ class TouchMuxUserService() : ITouchMuxService.Stub() {
                     ss
                 )
             }
-            injectMotionFrameZeroGc(
-                downTime,
-                SystemClock.uptimeMillis(),
-                MotionEvent.ACTION_UP,
-                1,
-                ids,
-                xs,
-                ys,
-                ps,
-                ss
-            )
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
-    override fun setRpcHold(holdId: Int, down: Boolean, x: Float, y: Float) {
+    override fun setRpcHold(holdId: Int, down: Boolean, x: Float, y: Float): Boolean {
         if (isNativeMode(currentMode.get()) && nativeLoaded.get() && nativeGetState() == NATIVE_STATE_RUNNING_GRABBED) {
             nativeSetRpcHold(holdId, down, x, y)
-            return
+            return true
         }
-        if (!ensureFallbackInjectorReady()) return
-        rpcFallbackExecutor.execute {
-            val existing = rpcFallbackPointers.firstOrNull { it.keyTag == holdId }
-            if (down) {
-                if (existing != null) {
+        if (!ensureFallbackInjectorReady()) return false
+        return try {
+            rpcFallbackExecutor.execute {
+                val existing = rpcFallbackPointers.firstOrNull { it.keyTag == holdId }
+                if (down) {
+                    if (existing != null) {
+                        rpcFallbackReleasePointer(existing)
+                    }
+                    rpcFallbackPressDown(keyTag = holdId, x = x, y = y)
+                } else if (existing != null) {
                     rpcFallbackReleasePointer(existing)
                 }
-                rpcFallbackPressDown(keyTag = holdId, x = x, y = y)
-            } else if (existing != null) {
-                rpcFallbackReleasePointer(existing)
             }
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -1660,6 +1675,7 @@ class TouchMuxUserService() : ITouchMuxService.Stub() {
 
     @android.annotation.SuppressLint("BlockedPrivateApi")
     private fun resolveSkipScreenshotFlag(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return DEFAULT_LAYER_SKIP_SCREENSHOT_FLAG
         return try {
             val f = SurfaceControl::class.java.getDeclaredField("SKIP_SCREENSHOT")
             f.isAccessible = true

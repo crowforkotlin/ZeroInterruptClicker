@@ -1938,6 +1938,24 @@ private fun GroupPresetRowCard(
  *   [顺序] preserves its length and glides left seamlessly, and two identical-size, identical-gray
  *   capsules [循环] and [倍速] expand smoothly into the freed space on the right.
  */
+private fun presetLoopBadge(preset: ClickPreset): String? {
+    if (preset.executionMode != ExecutionMode.SEQUENTIAL && !preset.isRawMacro) return null
+    val count = preset.presetLoopCount
+    return when {
+        count <= 0 -> "∞"
+        count == 1 -> null
+        else -> count.toString()
+    }
+}
+
+private fun presetSpeedBadge(preset: ClickPreset): String? {
+    val speed = preset.playbackSpeed
+    if (abs(speed - 1f) <= 0.01f) return null
+    val rounded = (speed * 100f).roundToInt() / 100f
+    val text = if (rounded == rounded.toInt().toFloat()) "${rounded.toInt()}" else rounded.toString()
+    return "${text}x"
+}
+
 @Composable
 private fun PresetModeControlBar(
     executionMode: ExecutionMode,
@@ -1947,6 +1965,8 @@ private fun PresetModeControlBar(
     onSelectMode: (ExecutionMode) -> Unit,
     onLoopClick: () -> Unit,
     onSpeedClick: () -> Unit,
+    loopBadge: String? = null,
+    speedBadge: String? = null,
     modifier: Modifier = Modifier,
     height: Dp = 38.dp
 ) {
@@ -1985,6 +2005,7 @@ private fun PresetModeControlBar(
             }
             GrayActionPill(
                 label = "循环",
+                badge = loopBadge,
                 onClick = onLoopClick,
                 modifier = Modifier
                     .width(unifiedPillWidth)
@@ -1992,6 +2013,7 @@ private fun PresetModeControlBar(
             )
             GrayActionPill(
                 label = "倍速",
+                badge = speedBadge,
                 onClick = onSpeedClick,
                 modifier = Modifier
                     .width(unifiedPillWidth)
@@ -2222,6 +2244,7 @@ private fun PresetModeControlBar(
             // Child 2: 循环 (gray, identical size & color as 倍速)
             GrayActionPill(
                 label = "循环",
+                badge = loopBadge,
                 onClick = onLoopClick,
                 containerAlpha = pillContainerAlpha,
                 textAlpha = pillTextAlpha,
@@ -2231,6 +2254,7 @@ private fun PresetModeControlBar(
             // Child 3: 倍速 (gray, identical size & color as 循环)
             GrayActionPill(
                 label = "倍速",
+                badge = speedBadge,
                 onClick = onSpeedClick,
                 containerAlpha = pillContainerAlpha,
                 textAlpha = pillTextAlpha,
@@ -2311,6 +2335,7 @@ private fun GrayActionPill(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    badge: String? = null,
     containerAlpha: Float = 1f,
     textAlpha: Float = 1f,
     enabled: Boolean = true
@@ -2343,15 +2368,40 @@ private fun GrayActionPill(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = cs.onSurfaceVariant,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.graphicsLayer { alpha = textAlpha }
-        )
+        if (badge.isNullOrBlank()) {
+            Text(
+                text = label,
+                color = cs.onSurfaceVariant,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+            ) {
+                Text(
+                    text = label,
+                    color = cs.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = badge,
+                    color = cs.primary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
 
@@ -2453,6 +2503,8 @@ private fun PresetDetailContent(
                 onSelectMode = { mode -> callbacks.onSetPresetExecutionMode(activePreset.id, mode) },
                 onLoopClick = onShowLoopCountDialog,
                 onSpeedClick = onShowSpeedDialog,
+                loopBadge = presetLoopBadge(activePreset),
+                speedBadge = presetSpeedBadge(activePreset),
                 height = 38.dp
             )
 

@@ -552,7 +552,6 @@ data class ClickGlobalSettings(
     val volumeKeyToggleEnabled: Boolean = true,
     val targetLongPressTriggerEnabled: Boolean = false,
     val targetTapTriggerEnabled: Boolean = false,
-    val proModeEnabled: Boolean = false,
     val preferredBackend: Int = BACKEND_AUTO,
     val rpcBridgeEnabled: Boolean = false,
     val rpcToken: String = "",
@@ -646,7 +645,6 @@ object ClickConfigStore {
     private const val KEY_VOL_KEY_TOGGLE = "volume_key_toggle_enabled"
     private const val KEY_TARGET_LONG_PRESS_TRIGGER = "target_long_press_trigger_enabled"
     private const val KEY_TARGET_TAP_TRIGGER = "target_tap_trigger_enabled"
-    private const val KEY_PRO_MODE = "pro_mode_enabled"
     private const val KEY_PREFERRED_BACKEND = "preferred_backend"
     private const val KEY_RPC_BRIDGE_ENABLED = "rpc_bridge_enabled"
     private const val KEY_RPC_TOKEN = "rpc_token"
@@ -740,7 +738,6 @@ object ClickConfigStore {
             volumeKeyToggleEnabled = prefs.getBoolean(KEY_VOL_KEY_TOGGLE, true),
             targetLongPressTriggerEnabled = safeLongPressTrigger,
             targetTapTriggerEnabled = safeTapTrigger,
-            proModeEnabled = prefs.getBoolean(KEY_PRO_MODE, false),
             preferredBackend = prefs.getInt(KEY_PREFERRED_BACKEND, ClickGlobalSettings.BACKEND_AUTO)
                 .coerceIn(ClickGlobalSettings.BACKEND_AUTO, ClickGlobalSettings.BACKEND_FALLBACK),
             rpcBridgeEnabled = prefs.getBoolean(KEY_RPC_BRIDGE_ENABLED, false),
@@ -797,7 +794,6 @@ object ClickConfigStore {
             .putBoolean(KEY_VOL_KEY_TOGGLE, settings.volumeKeyToggleEnabled)
             .putBoolean(KEY_TARGET_LONG_PRESS_TRIGGER, safeLongPressTrigger)
             .putBoolean(KEY_TARGET_TAP_TRIGGER, safeTapTrigger)
-            .putBoolean(KEY_PRO_MODE, settings.proModeEnabled)
             .putInt(KEY_PREFERRED_BACKEND, settings.preferredBackend)
             .putBoolean(KEY_RPC_BRIDGE_ENABLED, settings.rpcBridgeEnabled)
             .putString(KEY_RPC_TOKEN, safeToken)
@@ -2569,8 +2565,8 @@ swipe 300 1600 800 1600 280 120 1"""
                     .coerceIn(PresetQuickTriggerConfig.MIN_SIZE_DP, PresetQuickTriggerConfig.MAX_SIZE_DP),
                 shapeMode = obj.optInt("shapeMode", PresetQuickTriggerConfig.SHAPE_PILL)
                     .coerceIn(PresetQuickTriggerConfig.SHAPE_PILL, PresetQuickTriggerConfig.SHAPE_CIRCLE),
-                normX = obj.optDouble("normX", 0.82).toFloat().coerceIn(0.04f, 0.96f),
-                normY = obj.optDouble("normY", 0.42).toFloat().coerceIn(0.06f, 0.94f)
+                normX = obj.optDouble("normX", 0.84).toFloat().coerceIn(0.04f, 0.96f),
+                normY = obj.optDouble("normY", 0.78).toFloat().coerceIn(0.06f, 0.94f)
             )
         } catch (_: Throwable) {
             PresetQuickTriggerConfig(presetId = presetId)
@@ -2594,8 +2590,8 @@ data class PresetQuickTriggerConfig(
     val presetId: String,
     val sizeDp: Int = DEFAULT_SIZE_DP,
     val shapeMode: Int = SHAPE_PILL,
-    val normX: Float = 0.82f,
-    val normY: Float = 0.42f
+    val normX: Float = 0.84f,
+    val normY: Float = 0.78f
 ) {
     companion object {
         const val MIN_SIZE_DP = 28

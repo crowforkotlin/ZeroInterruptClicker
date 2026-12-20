@@ -63,9 +63,9 @@ class SettingsRepository(context: Context) {
         return updateSettings(
             mutate = {
                 it.copy(
-                    tuningTier = ClickGlobalSettings.TIER_STANDARD,
-                    defaultIntervalMs = ClickGlobalSettings.STANDARD_INTERVAL_MS,
-                    defaultPressDurationMs = ClickGlobalSettings.STANDARD_PRESS_MS,
+                    tuningTier = ClickGlobalSettings.TIER_CUSTOM,
+                    defaultIntervalMs = ClickTarget.DEFAULT_INTERVAL_MS,
+                    defaultPressDurationMs = ClickTarget.DEFAULT_PRESS_DURATION_MS,
                     customIntervalMs = ClickTarget.DEFAULT_INTERVAL_MS,
                     customPressDurationMs = ClickTarget.DEFAULT_PRESS_DURATION_MS,
                     defaultMicroJitter = true,

@@ -98,6 +98,12 @@ fun LogsTab(
             badge = if (filteredLogs.isNotEmpty()) "${filteredLogs.size}" else null,
             enabled = filteredLogs.isNotEmpty(),
             onClick = { callbacks.onExportLogs(filteredLogs) }
+        ),
+        OverflowMenuAction(
+            label = "清空日志",
+            enabled = state.logEntries.isNotEmpty(),
+            isDestructive = true,
+            onClick = callbacks.onClearLogs
         )
     )
 
@@ -126,13 +132,13 @@ fun LogsTab(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     filterItems.forEach { (code, label) ->
@@ -152,7 +158,7 @@ fun LogsTab(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -266,7 +272,7 @@ fun LogsTab(
                             isFirst = idx == 0,
                             isLast = idx == lastIdx,
                             onSelect = { selectedLogEntry = entry },
-                            onDelete = null,
+                            onDelete = { callbacks.onDeleteLogEntry(entry.id) },
                             listState = listState,
                             listIndex = idx,
                             itemHeight = 64.dp,

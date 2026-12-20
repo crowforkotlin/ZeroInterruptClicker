@@ -56,9 +56,9 @@ interface ITouchMuxService {
         float touchSlopPx
     );
     void registerCallback(ITouchMuxCallback callback);
-    void injectRpcTap(float x, float y, long durationMs);
-    void injectRpcSwipe(float x1, float y1, float x2, float y2, long durationMs);
-    void setRpcHold(int holdId, boolean down, float x, float y);
+    boolean injectRpcTap(float x, float y, long durationMs);
+    boolean injectRpcSwipe(float x1, float y1, float x2, float y2, long durationMs);
+    boolean setRpcHold(int holdId, boolean down, float x, float y);
     boolean startTouchRecording(int displayWidth, int displayHeight, int rotation, int excludeLeft, int excludeTop, int excludeRight, int excludeBottom);
     void updateRecordingExcludeRect(int excludeLeft, int excludeTop, int excludeRight, int excludeBottom);
     long[] getTouchRecordingStats();

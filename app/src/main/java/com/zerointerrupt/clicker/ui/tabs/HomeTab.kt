@@ -60,6 +60,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -238,6 +242,13 @@ private fun HeroWavyRingButton(
         labelBaseStyle
     }
 
+    val ringContentDescription = when {
+        needsSetup && !overlayVisible -> "初始化向导"
+        clickingRunning -> "停止连点"
+        overlayVisible -> "关闭悬浮窗"
+        else -> "开启悬浮窗"
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy((16f * scaleRatio.coerceAtMost(1.4f)).dp)
@@ -250,6 +261,10 @@ private fun HeroWavyRingButton(
                     scaleY = pressScale
                 }
                 .clip(CircleShape)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = ringContentDescription
+                }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

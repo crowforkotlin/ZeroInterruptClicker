@@ -435,7 +435,16 @@ object AppLogStore {
             ).redirectErrorStream(true).start()
             val text = proc.inputStream.bufferedReader().use { it.readText() }
             proc.destroy()
-            text.trim().takeLast(6000)
+            // Drop emulator/graphics/clock JIT noise so the diagnostic snapshot focuses on app events.
+            text.lineSequence()
+                .filterNot { line ->
+                    line.contains("EGL_emulation") ||
+                        line.contains("BestClock") ||
+                        line.contains("Compiler allocated")
+                }
+                .joinToString("\n")
+                .trim()
+                .takeLast(6000)
         } catch (_: Throwable) {
             ""
         }

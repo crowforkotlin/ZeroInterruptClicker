@@ -52,7 +52,7 @@ fun TuningTab(
     val cpsLabel = if (cpsValue >= 10.0) {
         "${cpsValue.roundToInt()} CPS"
     } else {
-        String.format("%.1f CPS", cpsValue)
+        String.format(java.util.Locale.US, "%.1f CPS", cpsValue)
     }
 
     val tierOptions = listOf(
@@ -306,7 +306,7 @@ private fun InteractionTuningCard(
                 onCheckedChange = callbacks.onAutoLockChange
             )
             Text(
-                text = "开启后点击运行会自动锁定锚点；关闭后运行与停止后均可直接拖拽锚点",
+                text = "开启后点击运行会自动锁定锚点并隐藏；关闭后锚点保持可拖动，但运行期间自动点击穿透、停止后恢复拖动",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant
             )

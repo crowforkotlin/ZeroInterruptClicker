@@ -1265,7 +1265,6 @@ object ShizukuController {
         val svc = service ?: return false
         return try {
             svc.injectRpcTap(x, y, durationMs)
-            true
         } catch (_: Throwable) {
             false
         }
@@ -1275,7 +1274,6 @@ object ShizukuController {
         val svc = service ?: return false
         return try {
             svc.injectRpcSwipe(x1, y1, x2, y2, durationMs)
-            true
         } catch (_: Throwable) {
             false
         }
@@ -1285,7 +1283,6 @@ object ShizukuController {
         val svc = service ?: return false
         return try {
             svc.setRpcHold(holdId, down, x, y)
-            true
         } catch (_: Throwable) {
             false
         }

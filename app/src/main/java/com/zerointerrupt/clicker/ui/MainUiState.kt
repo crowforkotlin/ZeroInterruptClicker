@@ -60,7 +60,6 @@ data class MainUiState(
     val volumeKeyToggleEnabled: Boolean = true,
     val targetLongPressTriggerEnabled: Boolean = false,
     val targetTapTriggerEnabled: Boolean = false,
-    val proModeEnabled: Boolean = false,
     val preferredBackend: Int = ClickGlobalSettings.BACKEND_AUTO,
     val rpcBridgeEnabled: Boolean = false,
     val rpcToken: String = "",
@@ -167,5 +166,7 @@ data class MainScreenCallbacks(
     val onHideOverlayFromCaptureChange: (Boolean) -> Unit = {},
     val onCaptureDiagnosticSnapshot: () -> Unit = {},
     val onExportLogs: (List<AppLogEntry>) -> Unit = {},
+    val onClearLogs: () -> Unit = {},
+    val onDeleteLogEntry: (Long) -> Unit = {},
     val onCheckUpdate: () -> Unit = {}
 )

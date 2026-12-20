@@ -49,6 +49,7 @@ sealed interface MainUiEffect {
     data class CopyToClipboard(val label: String, val text: String) : MainUiEffect
     data class ShowUndoDeleteTarget(val record: PresetRepository.DeletedTargetRecord) : MainUiEffect
     data class ShowUndoDeletePresets(val snapshot: PresetRepository.DeletedPresetsSnapshot) : MainUiEffect
+    data class ShowUndoDeleteLog(val entry: AppLogEntry, val indexInBuffer: Int) : MainUiEffect
     data object OpenOverlayPermissionSettings : MainUiEffect
     data object RequestNotificationPermission : MainUiEffect
     data object OpenBatteryOptimizationSettings : MainUiEffect
@@ -116,7 +117,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             volumeKeyToggleEnabled = true,
             targetLongPressTriggerEnabled = false,
             targetTapTriggerEnabled = false,
-            proModeEnabled = false,
             preferredBackend = ClickGlobalSettings.BACKEND_AUTO,
             rpcBridgeEnabled = false,
             rpcToken = "",
@@ -330,7 +330,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 volumeKeyToggleEnabled = settings.volumeKeyToggleEnabled,
                 targetLongPressTriggerEnabled = settings.targetLongPressTriggerEnabled,
                 targetTapTriggerEnabled = settings.targetTapTriggerEnabled,
-                proModeEnabled = settings.proModeEnabled,
                 preferredBackend = settings.preferredBackend,
                 rpcBridgeEnabled = settings.rpcBridgeEnabled,
                 rpcToken = settings.rpcToken,
@@ -362,6 +361,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             syncFromStorageAndSystem()
             showMessage("已撤销删除")
         }
+    }
+
+    fun undoDeleteLog(entry: AppLogEntry, indexInBuffer: Int) {
+        AppLogStore.restoreEntry(entry, indexInBuffer)
     }
 
     private fun saveCurrentSettings(
@@ -845,6 +848,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onExportLogs = { entries ->
             val text = AppLogStore.exportText(entries)
             emitEffect(MainUiEffect.CopyToClipboard("诊断日志 (${entries.size}条)", text))
+        },
+        onClearLogs = {
+            AppLogStore.clearAll()
+            showMessage("已清空日志")
+        },
+        onDeleteLogEntry = { id ->
+            AppLogStore.deleteEntry(id)?.let { (entry, indexInBuffer) ->
+                emitEffect(MainUiEffect.ShowUndoDeleteLog(entry, indexInBuffer))
+            }
         },
         onCheckUpdate = { handleCheckUpdate() }
     )

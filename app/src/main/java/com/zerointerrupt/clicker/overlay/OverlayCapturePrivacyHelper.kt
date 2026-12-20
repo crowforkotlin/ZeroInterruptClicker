@@ -171,6 +171,7 @@ object OverlayCapturePrivacyHelper {
     }
 
     private fun syncViewSurface(view: View, info: TrackedWindow, force: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val wantSkip = privacyEnabled
         if (!wantSkip && !info.wasEverMarkedHidden && !force) return
         if (!ShizukuController.isServiceConnected()) return

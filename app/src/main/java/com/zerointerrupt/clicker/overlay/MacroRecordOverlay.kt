@@ -299,6 +299,7 @@ class MacroRecordOverlay(
         onFinished(false, false)
     }
 
+    @Suppress("DEPRECATION")
     private fun showPreviewModal(
         rawCapturedJson: String,
         plan: MacroCompiledPlan,
@@ -384,6 +385,7 @@ class MacroRecordOverlay(
         previewView = modal
     }
 
+    @Suppress("DEPRECATION")
     private fun showRawMacroPreviewModal(
         suggestedName: String,
         rawCapturedJson: String,

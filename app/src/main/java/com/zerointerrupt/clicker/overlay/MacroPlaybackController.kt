@@ -47,6 +47,8 @@ internal class MacroPlaybackController(
         fun buildExpandedDisplayEntries(): List<ClickConfigStore.DisplayTargetEntry>
         fun getControlBarExcludeRect(): IntArray
         fun applyLockMode(locked: Boolean)
+        fun setAnchorsRuntimeClickThrough(enabled: Boolean)
+        fun dismissTunePanel()
         fun refreshAnchorVisuals()
         fun refreshControlBarState()
         fun syncHybridTouchFeedbackState()
@@ -72,6 +74,21 @@ internal class MacroPlaybackController(
         pendingAutoLockStartRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingAutoLockStartRunnable = null
         pendingQuickTriggerPresetId = null
+    }
+
+    /**
+     * While injecting touches, unlocked anchor windows and the tune panel would sit above the
+     * target app and swallow the injected clicks (opening the tune panel instead of clicking).
+     * Make them click-through for the duration of the run even when auto-lock is disabled.
+     */
+    private fun enterInjectionClickThrough() {
+        if (!host.normalOverlayAttached) return
+        host.dismissTunePanel()
+        host.setAnchorsRuntimeClickThrough(true)
+    }
+
+    private fun exitInjectionClickThrough() {
+        host.setAnchorsRuntimeClickThrough(false)
     }
 
     fun hasRunnablePayload(): Boolean {
@@ -145,6 +162,7 @@ internal class MacroPlaybackController(
         val rawJsonSnapshot = host.activeRawMacroJson
         isClicking = true
         OverlayStateHub.setClickingRunning(context, true)
+        enterInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
 
@@ -173,6 +191,7 @@ internal class MacroPlaybackController(
                     isClicking = false
                     clickingStartedByTargetHold = false
                     OverlayStateHub.setClickingRunning(context, false)
+                    exitInjectionClickThrough()
                     host.refreshAnchorVisuals()
                     host.refreshControlBarState()
                     Toast.makeText(
@@ -201,6 +220,7 @@ internal class MacroPlaybackController(
         host.cancelAutoCollapse()
         isClicking = false
         OverlayStateHub.setClickingRunning(context, false)
+        exitInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
         serviceScope.launch(Dispatchers.IO) {
@@ -408,6 +428,7 @@ internal class MacroPlaybackController(
         host.quickTriggerManager?.setRunningPreset(null)
         clickingStartedByTargetHold = false
         OverlayStateHub.setClickingRunning(context, false)
+        exitInjectionClickThrough()
         if (host.normalOverlayAttached) {
             host.applyLockMode(false)
         }
@@ -427,6 +448,7 @@ internal class MacroPlaybackController(
             host.quickTriggerManager?.setRunningPreset(null)
             clickingStartedByTargetHold = false
             OverlayStateHub.setClickingRunning(context, false)
+            exitInjectionClickThrough()
             host.refreshAnchorVisuals()
             host.refreshControlBarState()
             host.scheduleAutoCollapse(OverlayWindowManager.IDLE_COLLAPSE_DELAY_MS)
@@ -632,6 +654,7 @@ internal class MacroPlaybackController(
         isClicking = true
         host.quickTriggerManager?.setRunningPreset(preset.id)
         OverlayStateHub.setClickingRunning(context, true)
+        enterInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
 
@@ -661,6 +684,7 @@ internal class MacroPlaybackController(
                     runningQuickTriggerPresetId = null
                     host.quickTriggerManager?.setRunningPreset(null)
                     OverlayStateHub.setClickingRunning(context, false)
+                    exitInjectionClickThrough()
                     host.refreshAnchorVisuals()
                     host.refreshControlBarState()
                     Toast.makeText(

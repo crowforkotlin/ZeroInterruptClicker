@@ -278,6 +278,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            is MainUiEffect.ShowUndoDeleteLog -> {
+                if (!::snackbarHostState.isInitialized) return
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val res = snackbarHostState.showSnackbar(
+                        message = "已删除一条日志",
+                        actionLabel = "撤销",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.undoDeleteLog(effect.entry, effect.indexInBuffer)
+                    }
+                }
+            }
             MainUiEffect.OpenOverlayPermissionSettings -> openOverlayPermissionSettings()
             MainUiEffect.RequestNotificationPermission -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
