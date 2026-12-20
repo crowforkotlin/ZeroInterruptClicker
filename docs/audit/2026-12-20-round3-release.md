@@ -58,3 +58,22 @@
 - 根因：`AnchorManager.attachAllAnchors()/attachSingleAnchor()` 重新挂载锚点窗口后未恢复控制栏置顶（`bringControlBarToFrontIfNeeded()` 仅覆盖少量路径）。
 - 修复：`AnchorManager` 记录实际新增窗口并在 `attachAllAnchors`/`attachSingleAnchor` 结束后调用 `windowHelper.bringControlBarToFrontIfNeeded()`，保证控制栏始终位于锚点之上；配合既有运行期点击穿透与胶囊自动避让，重复点击启动可正常开始连点。
 - 验证（Android 15 模拟器）：复现路径（打开悬浮窗 → 切换方案 preset_6→preset_3 → 拖胶囊覆盖锚点 → 点击启动）修复前弹出微调面板且 `clickingRunning=false`；修复后窗口顺序为 胶囊 #5 → 锚点 #6 → 销毁层 #7，点击启动后胶囊自动避让（[238,1680]→[32,1680]）、`clickingRunning=true`、播放期间无微调面板窗口；45 个 JVM 单测与 `lintDebug` 通过。
+
+## 7. 发布后二次修复（v2.5.9：点击启动后弹出「手势 #N」面板的真正根因）
+
+- 用户澄清复现：在悬浮窗直接点击「开始/启动」按钮，播放刚开始就会突然弹出（最后一个添加/选中的）手势锚点的微调面板「手势 #N」。不需要切换方案，也不需要胶囊与锚点重叠。
+- 复现（Android 15 模拟器 + v2.5.8 构建）：`auto_lock_on_start=false`，悬浮窗显示 3 个锚点（含最后通过 + 添加的 #3）。引擎已预热（上一轮运行时未释放硬件）时点击开始，50ms 内即出现 `672xwrap` 的 AnchorTunePanel 窗口（`isVisible` 由 false→true），面板标题为某个锚点（如「手势 #2 (451, 1146)」），随后后续注入点击还会命中面板 UI 把「手势类型」下拉菜单点开；RPC 停止后锚点恢复可触摸、面板仍残留。
+- 根因：`MacroPlaybackController.startClicking()` 在 `enterInjectionClickThrough()` 中调用 `AnchorManager.setRuntimeClickThrough(true)` 给锚点加 `FLAG_NOT_TOUCHABLE`，但 `WindowManager.updateViewLayout()` 只改写 ViewRootImpl 的 LayoutParams，真正 relayout/更新 InputDispatcher 可触摸区域要等下一帧 traversal（实测 logcat 中 WindowManager 的 NOT_TOUCHABLE 告警在点击后 ~5–100ms 才出现）；而 `startClicking()` 紧接着就在 IO 线程调用 `ShizukuController.startClicking()`，预热后的原生 TouchMux 引擎会立即注入第一批点击（CONCURRENT 模式同时点击所有启用目标）。这些注入点击恰好落在锚点坐标上（锚点本来就覆盖在目标位置），此时锚点窗口在 InputDispatcher 中仍可触摸，于是被 AnchorPointView 当作真实点击 → `handleAnchorTap` → `showOrUpdateTunePanel(forceShow=true)` 弹出微调面板。引擎冷启动时需要重新 grab 硬件（约 300–500ms），标志已生效，因此首次启动常不中招，连续启动时几乎必现。第四轮的“锚点窗口 z 序高于控制栏”修复解决的是点击按钮被锚点窗口拦截的另一问题；本次是注入点击命中锚点，与 z 序无关。
+- 修复：
+  1. `AnchorManager.setRuntimeClickThrough()` / `applyAnchorTouchability()` 返回是否真的改动了窗口标志；`OverlayWindowManager.dismissTunePanel()` 返回是否移除面板；`MacroPlaybackController.enterInjectionClickThrough()` 返回 bar 避让移动 / 面板移除 / 锚点点击穿透标志是否有任一变更。
+  2. 新增 `OverlayWindowManager.runAfterOverlayInputConfigCommitted(action)`：有窗口变更时，先通过 `ViewTreeObserver.registerFrameCommitCallback`（API 29+；旧版本用两次 `postOnAnimation`）等待下一帧提交完成，再延时 32ms 让 InputManagerService 的 `setInputWindows` 生效后才启动注入协程；200ms 超时兜底防止挂死；无变更（锁定模式锚点已移除、连续切换方案时锚点创建即为 NOT_TOUCHABLE）则立即启动，不增加额外延迟。`startClicking()` 与 `startQuickTriggerPreset()` 均接入；`stopClicking()` 期间 `runSessionSeq` 校验仍会取消迟到的启动。
+  3. 防御性加固：`AnchorManager.handleAnchorTap/handleAnchorDragMove/handleAnchorDragFinish` 在 `runtimeClickThrough || host.isClicking` 时直接忽略，避免任何注入触摸或竞态误开微调面板/误拖锚点；空闲状态下锚点点击/拖拽行为不变。
+  4. 停止路径加固：`MacroPlaybackController.stopClicking()` 改为在 IO 线程确认引擎停止（含 `clickEngineMutex` 内二次 stop）后，再回到主线程调用 `exitInjectionClickThrough()` 恢复锚点可触摸。修复「冷启动原生引擎初始化期间用户已点停止，引擎启动完成后仍会短暂注入，而锚点已提前恢复可触摸 → 停止后才弹出微调面板」的竞态（发布冒烟时复现 2 次）。
+- 验证（Android 15 模拟器，修复后 debug 包覆盖安装原 v2.5.8）：
+  - 预热引擎后连续 8 次点击「开始」（锚点与胶囊重叠在启动位置）：每次都 `clickingRunning=true`、播放期间无 `672xwrap` 面板窗口、锚点保持 NOT_TOUCHABLE、RPC 停止后锚点恢复可触摸且无残留面板；修复前同场景第 1–5 次连续启动均弹面板。
+  - 回放开始前先点锚点打开面板，再点「开始」：面板被移除，播放期间及停止后均不再弹出。
+  - 空闲状态点击锚点 1/锚点 3 仍能正常打开对应微调面板；通过 + 添加新锚点后立即点击开始也不弹面板。
+  - 点击开始后立即 RPC 停止 4 次：无残留面板、状态正确。
+  - 冷启动（停止悬浮窗释放引擎后再打开）：点开始后 120ms 内立即停止 4 次，均无残留面板，停止后锚点恢复可触摸；预热状态 3 次快速开始/停止循环正常。
+  - `./gradlew :app:testDebugUnitTest :app:lintDebug` 通过（45 单测，0 lint error）。
+  - 发布冒烟（v2.5.9 release x86_64 包，Android 15 模拟器）：versionCode 30 / versionName 2.5.9；连续开始/停止无面板、状态正确。

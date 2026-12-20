@@ -341,15 +341,17 @@ class OverlayService : Service(), ControlBarView.Listener {
                     anchorManager.applyLockMode(locked)
                 }
 
-                override fun setAnchorsRuntimeClickThrough(enabled: Boolean) {
+                override fun setAnchorsRuntimeClickThrough(enabled: Boolean): Boolean =
                     anchorManager.setRuntimeClickThrough(enabled)
-                }
 
                 override fun avoidControlBarOverlap(): Boolean =
                     avoidControlBarIfNeeded(showToast = true)
 
-                override fun dismissTunePanel() {
+                override fun dismissTunePanel(): Boolean =
                     overlayWindowManager.dismissTunePanel()
+
+                override fun runAfterOverlayInputConfigCommitted(action: () -> Unit) {
+                    overlayWindowManager.runAfterOverlayInputConfigCommitted(action)
                 }
 
                 override fun refreshAnchorVisuals() {

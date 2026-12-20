@@ -47,9 +47,10 @@ internal class MacroPlaybackController(
         fun buildExpandedDisplayEntries(): List<ClickConfigStore.DisplayTargetEntry>
         fun getControlBarExcludeRect(): IntArray
         fun applyLockMode(locked: Boolean)
-        fun setAnchorsRuntimeClickThrough(enabled: Boolean)
+        fun setAnchorsRuntimeClickThrough(enabled: Boolean): Boolean
         fun avoidControlBarOverlap(): Boolean
-        fun dismissTunePanel()
+        fun dismissTunePanel(): Boolean
+        fun runAfterOverlayInputConfigCommitted(action: () -> Unit)
         fun refreshAnchorVisuals()
         fun refreshControlBarState()
         fun syncHybridTouchFeedbackState()
@@ -81,12 +82,20 @@ internal class MacroPlaybackController(
      * While injecting touches, unlocked anchor windows and the tune panel would sit above the
      * target app and swallow the injected clicks (opening the tune panel instead of clicking).
      * Make them click-through for the duration of the run even when auto-lock is disabled.
+     *
+     * Returns true when any overlay window state changed (bar moved, tune panel removed or anchor
+     * touchability flags toggled). Callers must wait for those changes to be committed to the
+     * WindowManager before starting injection — updateViewLayout() only takes effect on the next
+     * traversal, and otherwise the very first injected clicks still land on the still-touchable
+     * anchor window (opening its tune panel right after tapping Start).
      */
-    private fun enterInjectionClickThrough() {
-        if (!host.normalOverlayAttached) return
-        host.avoidControlBarOverlap()
-        host.dismissTunePanel()
-        host.setAnchorsRuntimeClickThrough(true)
+    private fun enterInjectionClickThrough(): Boolean {
+        if (!host.normalOverlayAttached) return false
+        var changed = false
+        if (host.avoidControlBarOverlap()) changed = true
+        if (host.dismissTunePanel()) changed = true
+        if (host.setAnchorsRuntimeClickThrough(true)) changed = true
+        return changed
     }
 
     private fun exitInjectionClickThrough() {
@@ -164,51 +173,58 @@ internal class MacroPlaybackController(
         val rawJsonSnapshot = host.activeRawMacroJson
         isClicking = true
         OverlayStateHub.setClickingRunning(context, true)
-        enterInjectionClickThrough()
+        val overlayConfigChanged = enterInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
 
-        serviceScope.launch(Dispatchers.IO) {
-            val mode = clickEngineMutex.withLock {
-                if (expectedSeq != runSessionSeq) return@withLock RUN_CANCELLED_SENTINEL
-                if (isRawSnapshot) {
-                    ShizukuController.startRawMacro(
-                        rawMacroJson = rawJsonSnapshot,
-                        loopCount = loopSnapshot,
-                        speedMultiplier = speedSnapshot
-                    )
-                } else {
-                    ShizukuController.startClicking(
-                        targets = snapshot,
-                        executionMode = modeSnapshot,
-                        presetLoopCount = loopSnapshot,
-                        playbackSpeed = speedSnapshot
-                    )
+        val launchStart: () -> Unit = {
+            serviceScope.launch(Dispatchers.IO) {
+                val mode = clickEngineMutex.withLock {
+                    if (expectedSeq != runSessionSeq) return@withLock RUN_CANCELLED_SENTINEL
+                    if (isRawSnapshot) {
+                        ShizukuController.startRawMacro(
+                            rawMacroJson = rawJsonSnapshot,
+                            loopCount = loopSnapshot,
+                            speedMultiplier = speedSnapshot
+                        )
+                    } else {
+                        ShizukuController.startClicking(
+                            targets = snapshot,
+                            executionMode = modeSnapshot,
+                            presetLoopCount = loopSnapshot,
+                            playbackSpeed = speedSnapshot
+                        )
+                    }
+                }
+                if (mode == RUN_CANCELLED_SENTINEL) return@launch
+                withContext(Dispatchers.Main) {
+                    if (expectedSeq != runSessionSeq || !isClicking) return@withContext
+                    if (mode < 0) {
+                        isClicking = false
+                        clickingStartedByTargetHold = false
+                        OverlayStateHub.setClickingRunning(context, false)
+                        exitInjectionClickThrough()
+                        host.refreshAnchorVisuals()
+                        host.refreshControlBarState()
+                        Toast.makeText(
+                            context,
+                            if (mode == -4) "当前方案没有可执行的手势节点" else "启动连点失败 (code=$mode)，请检查底层授权状态",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        host.scheduleAutoCollapse(OverlayWindowManager.IDLE_COLLAPSE_DELAY_MS)
+                    } else {
+                        engineMode = mode
+                        host.syncHybridTouchFeedbackState()
+                        host.refreshControlBarState()
+                        host.scheduleAutoCollapse(OverlayWindowManager.START_COLLAPSE_DELAY_MS)
+                    }
                 }
             }
-            if (mode == RUN_CANCELLED_SENTINEL) return@launch
-            withContext(Dispatchers.Main) {
-                if (expectedSeq != runSessionSeq || !isClicking) return@withContext
-                if (mode < 0) {
-                    isClicking = false
-                    clickingStartedByTargetHold = false
-                    OverlayStateHub.setClickingRunning(context, false)
-                    exitInjectionClickThrough()
-                    host.refreshAnchorVisuals()
-                    host.refreshControlBarState()
-                    Toast.makeText(
-                        context,
-                        if (mode == -4) "当前方案没有可执行的手势节点" else "启动连点失败 (code=$mode)，请检查底层授权状态",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    host.scheduleAutoCollapse(OverlayWindowManager.IDLE_COLLAPSE_DELAY_MS)
-                } else {
-                    engineMode = mode
-                    host.syncHybridTouchFeedbackState()
-                    host.refreshControlBarState()
-                    host.scheduleAutoCollapse(OverlayWindowManager.START_COLLAPSE_DELAY_MS)
-                }
-            }
+        }
+        if (overlayConfigChanged) {
+            host.runAfterOverlayInputConfigCommitted(launchStart)
+        } else {
+            launchStart()
         }
     }
 
@@ -222,7 +238,6 @@ internal class MacroPlaybackController(
         host.cancelAutoCollapse()
         isClicking = false
         OverlayStateHub.setClickingRunning(context, false)
-        exitInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
         serviceScope.launch(Dispatchers.IO) {
@@ -230,6 +245,17 @@ internal class MacroPlaybackController(
             clickEngineMutex.withLock {
                 if (stopSeq == runSessionSeq && !isClicking) {
                     ShizukuController.stopClicking()
+                }
+            }
+            // Keep anchors click-through until the engine stop is confirmed: if Stop is tapped
+            // while a slow native engine start is still in flight, the engine may emit a few
+            // clicks after exiting click-through would otherwise let them hit the anchors and
+            // open the tune panel.
+            withContext(Dispatchers.Main) {
+                if (stopSeq == runSessionSeq && !isClicking) {
+                    exitInjectionClickThrough()
+                    host.refreshAnchorVisuals()
+                    host.refreshControlBarState()
                 }
             }
         }
@@ -656,50 +682,57 @@ internal class MacroPlaybackController(
         isClicking = true
         host.quickTriggerManager?.setRunningPreset(preset.id)
         OverlayStateHub.setClickingRunning(context, true)
-        enterInjectionClickThrough()
+        val overlayConfigChanged = enterInjectionClickThrough()
         host.refreshAnchorVisuals()
         host.refreshControlBarState()
 
-        serviceScope.launch(Dispatchers.IO) {
-            val mode = clickEngineMutex.withLock {
-                if (expectedSeq != runSessionSeq) return@withLock RUN_CANCELLED_SENTINEL
-                if (isRawSnapshot) {
-                    ShizukuController.startRawMacro(
-                        rawMacroJson = rawJsonSnapshot,
-                        loopCount = loopSnapshot,
-                        speedMultiplier = speedSnapshot
-                    )
-                } else {
-                    ShizukuController.startClicking(
-                        targets = snapshot,
-                        executionMode = modeSnapshot,
-                        presetLoopCount = loopSnapshot,
-                        playbackSpeed = speedSnapshot
-                    )
+        val launchStart: () -> Unit = {
+            serviceScope.launch(Dispatchers.IO) {
+                val mode = clickEngineMutex.withLock {
+                    if (expectedSeq != runSessionSeq) return@withLock RUN_CANCELLED_SENTINEL
+                    if (isRawSnapshot) {
+                        ShizukuController.startRawMacro(
+                            rawMacroJson = rawJsonSnapshot,
+                            loopCount = loopSnapshot,
+                            speedMultiplier = speedSnapshot
+                        )
+                    } else {
+                        ShizukuController.startClicking(
+                            targets = snapshot,
+                            executionMode = modeSnapshot,
+                            presetLoopCount = loopSnapshot,
+                            playbackSpeed = speedSnapshot
+                        )
+                    }
+                }
+                if (mode == RUN_CANCELLED_SENTINEL) return@launch
+                withContext(Dispatchers.Main) {
+                    if (expectedSeq != runSessionSeq || !isClicking) return@withContext
+                    if (mode < 0) {
+                        isClicking = false
+                        runningQuickTriggerPresetId = null
+                        host.quickTriggerManager?.setRunningPreset(null)
+                        OverlayStateHub.setClickingRunning(context, false)
+                        exitInjectionClickThrough()
+                        host.refreshAnchorVisuals()
+                        host.refreshControlBarState()
+                        Toast.makeText(
+                            context,
+                            "启动方案失败 (code=$mode)",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        engineMode = mode
+                        host.syncHybridTouchFeedbackState()
+                        host.refreshControlBarState()
+                    }
                 }
             }
-            if (mode == RUN_CANCELLED_SENTINEL) return@launch
-            withContext(Dispatchers.Main) {
-                if (expectedSeq != runSessionSeq || !isClicking) return@withContext
-                if (mode < 0) {
-                    isClicking = false
-                    runningQuickTriggerPresetId = null
-                    host.quickTriggerManager?.setRunningPreset(null)
-                    OverlayStateHub.setClickingRunning(context, false)
-                    exitInjectionClickThrough()
-                    host.refreshAnchorVisuals()
-                    host.refreshControlBarState()
-                    Toast.makeText(
-                        context,
-                        "启动方案失败 (code=$mode)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    engineMode = mode
-                    host.syncHybridTouchFeedbackState()
-                    host.refreshControlBarState()
-                }
-            }
+        }
+        if (overlayConfigChanged) {
+            host.runAfterOverlayInputConfigCommitted(launchStart)
+        } else {
+            launchStart()
         }
     }
 

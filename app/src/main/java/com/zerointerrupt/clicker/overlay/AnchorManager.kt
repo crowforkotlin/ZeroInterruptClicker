@@ -67,10 +67,10 @@ internal class AnchorManager(
      * touches, without changing the user's lock state. Calling with false restores touchability
      * for unlocked anchors so they can be dragged again.
      */
-    fun setRuntimeClickThrough(enabled: Boolean) {
-        if (runtimeClickThrough == enabled) return
+    fun setRuntimeClickThrough(enabled: Boolean): Boolean {
+        if (runtimeClickThrough == enabled) return false
         runtimeClickThrough = enabled
-        applyAnchorTouchability()
+        return applyAnchorTouchability()
     }
 
     private fun anchorTouchable(): Boolean = !isLocked && !runtimeClickThrough
@@ -86,11 +86,13 @@ internal class AnchorManager(
         return true
     }
 
-    private fun applyAnchorTouchability() {
+    private fun applyAnchorTouchability(): Boolean {
         val touchable = anchorTouchable()
+        var changed = false
         for ((id, view) in anchorViews) {
             val lp = anchorLps[id] ?: continue
             if (applyTouchableFlag(lp, touchable)) {
+                changed = true
                 try {
                     windowManager.updateViewLayout(view, lp)
                 } catch (_: Throwable) {
@@ -100,12 +102,14 @@ internal class AnchorManager(
         for ((id, view) in endAnchorViews) {
             val lp = endAnchorLps[id] ?: continue
             if (applyTouchableFlag(lp, touchable)) {
+                changed = true
                 try {
                     windowManager.updateViewLayout(view, lp)
                 } catch (_: Throwable) {
                 }
             }
         }
+        return changed
     }
 
     fun refreshSystemShowTouchesSetting() {
@@ -591,7 +595,11 @@ internal class AnchorManager(
         return (safeLocked / ClickGlobalSettings.MAX_LOCKED_ALPHA).coerceIn(0f, 1f)
     }
 
+    private fun ignoreAnchorTouchDuringInjection(): Boolean =
+        runtimeClickThrough || host.isClicking
+
     private fun handleAnchorDragMove(targetId: Int, isEnd: Boolean, newLpX: Int, newLpY: Int) {
+        if (ignoreAnchorTouchDuringInjection()) return
         val view = (if (isEnd) endAnchorViews[targetId] else anchorViews[targetId]) ?: return
         val lp = (if (isEnd) endAnchorLps[targetId] else anchorLps[targetId]) ?: return
         val metrics = ShizukuController.getDisplayScreenMetrics(context)
@@ -624,6 +632,7 @@ internal class AnchorManager(
     }
 
     private fun handleAnchorDragFinish(targetId: Int) {
+        if (ignoreAnchorTouchDuringInjection()) return
         selectedTargetId = targetId
         host.persistCurrentTargets()
         refreshAnchorVisuals()
@@ -631,6 +640,7 @@ internal class AnchorManager(
     }
 
     private fun handleAnchorTap(targetId: Int) {
+        if (ignoreAnchorTouchDuringInjection()) return
         selectedTargetId = targetId
         refreshAnchorVisuals()
         host.onAnchorTapped(targetId)

@@ -768,8 +768,8 @@ internal class OverlayWindowManager(
         }
     }
 
-    fun dismissTunePanel() {
-        val panel = tunePanelView ?: return
+    fun dismissTunePanel(): Boolean {
+        val panel = tunePanelView ?: return false
         panel.dismissPopupsAndKeyboard()
         OverlayCapturePrivacyHelper.untrackView(panel)
         try {
@@ -779,6 +779,49 @@ internal class OverlayWindowManager(
         tunePanelView = null
         tunePanelLp = null
         refreshControlBarState()
+        return true
+    }
+
+    /**
+     * Runs [action] after overlay window changes (control bar move, anchor FLAG_NOT_TOUCHABLE,
+     * tune panel removal) have been committed by the next traversal and propagated to the input
+     * dispatcher. WindowManager.updateViewLayout() is applied on the next frame, so starting touch
+     * injection immediately would let the first injected clicks hit the still-touchable anchor
+     * windows and pop up the tune panel right after tapping Start.
+     */
+    fun runAfterOverlayInputConfigCommitted(action: () -> Unit) {
+        var invoked = false
+        val runAction = Runnable {
+            if (invoked) return@Runnable
+            invoked = true
+            action()
+        }
+        // Hard cap so playback can never stall if the bar is detached or no frame is produced.
+        mainHandler.postDelayed(runAction, INPUT_CONFIG_FALLBACK_DELAY_MS)
+        val scheduleSettle = {
+            mainHandler.removeCallbacks(runAction)
+            mainHandler.postDelayed(runAction, INPUT_CONFIG_SETTLE_DELAY_MS)
+        }
+        val bar = controlBarView
+        if (bar != null && bar.isAttachedToWindow) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val vto = bar.viewTreeObserver
+                if (vto.isAlive) {
+                    vto.registerFrameCommitCallback { scheduleSettle() }
+                    bar.invalidate()
+                    return
+                }
+            } else {
+                // Pre-Q: wait two animation frames (the first applies the traversal) then settle.
+                bar.postOnAnimation {
+                    bar.postOnAnimation { scheduleSettle() }
+                }
+                bar.invalidate()
+                return
+            }
+        }
+        mainHandler.removeCallbacks(runAction)
+        mainHandler.postDelayed(runAction, INPUT_CONFIG_SETTLE_DELAY_MS)
     }
 
     fun showOrUpdateTunePanel(forceShow: Boolean) {
@@ -1254,5 +1297,7 @@ internal class OverlayWindowManager(
     companion object {
         const val IDLE_COLLAPSE_DELAY_MS = 4500L
         const val START_COLLAPSE_DELAY_MS = 1500L
+        private const val INPUT_CONFIG_SETTLE_DELAY_MS = 32L
+        private const val INPUT_CONFIG_FALLBACK_DELAY_MS = 200L
     }
 }
