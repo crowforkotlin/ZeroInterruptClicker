@@ -14,8 +14,8 @@ android {
         applicationId = "com.zerointerrupt.clicker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "2.5.8"
+        versionCode = 30
+        versionName = "2.5.9"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
