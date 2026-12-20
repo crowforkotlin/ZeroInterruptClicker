@@ -263,22 +263,30 @@ internal class AnchorManager(
 
     fun attachAllAnchors() {
         if (!host.normalOverlayAttached || isLocked || shouldHideCurrentMacroOverlay()) return
+        var addedAny = false
         for (t in targets) {
-            attachSingleAnchor(t)
+            if (attachSingleAnchor(t, bringBarToFront = false)) addedAny = true
         }
         refreshAnchorVisuals()
+        if (addedAny) {
+            // Anchor windows are added above the control bar by WindowManager; put the control
+            // bar back on top so taps on its buttons are never intercepted by an overlapping anchor
+            // (which would open the tune panel instead of starting playback).
+            windowHelper.bringControlBarToFrontIfNeeded()
+        }
     }
 
-    fun attachSingleAnchor(target: ClickTarget) {
+    fun attachSingleAnchor(target: ClickTarget, bringBarToFront: Boolean = true): Boolean {
         if (!host.normalOverlayAttached || isLocked || shouldHideCurrentMacroOverlay() || target.actionType == ActionType.SUB_PRESET) {
             anchorViews.remove(target.id)?.let { windowHelper.removeViewSafely(it) }
             anchorLps.remove(target.id)
             endAnchorViews.remove(target.id)?.let { windowHelper.removeViewSafely(it) }
             endAnchorLps.remove(target.id)
-            return
+            return false
         }
         val metrics = ShizukuController.getDisplayScreenMetrics(context)
         target.remapToScreen(metrics.widthPx, metrics.heightPx)
+        var addedAny = false
 
         if (!anchorViews.containsKey(target.id)) {
             val view = AnchorPointView(
@@ -304,6 +312,7 @@ internal class AnchorManager(
             OverlayCapturePrivacyHelper.trackView(view, "AnchorPoint#${target.id}")
             anchorViews[target.id] = view
             anchorLps[target.id] = lp
+            addedAny = true
         }
 
         if (target.actionType == ActionType.SWIPE) {
@@ -332,6 +341,7 @@ internal class AnchorManager(
                 OverlayCapturePrivacyHelper.trackView(endView, "EndAnchorPoint#${target.id}")
                 endAnchorViews[target.id] = endView
                 endAnchorLps[target.id] = endLp
+                addedAny = true
             }
         } else {
             endAnchorViews.remove(target.id)?.let { v ->
@@ -339,6 +349,12 @@ internal class AnchorManager(
             }
             endAnchorLps.remove(target.id)
         }
+        if (addedAny && bringBarToFront) {
+            // New anchor windows sit above the control bar by default; restore the bar's z-order so
+            // overlapping anchors cannot swallow taps on play/lock/freeze buttons.
+            windowHelper.bringControlBarToFrontIfNeeded()
+        }
+        return addedAny
     }
 
     fun refreshAnchorSizes() {

@@ -51,3 +51,10 @@
 - 产物：`bash scripts/package-release.sh v2.5.7` → `build/release-apks/ZeroInterruptClicker-v2.5.7.apk`、`-arm64-v8a.apk`、`-x86_64.apk`
 - 最终验证：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug` 通过；C++ host coord 测试通过；Android 15 模拟器 Release 包冒烟通过
 - 提交、tag `v2.5.7`、推送 main 并监控 GitHub Actions 发布 Release，核对三个 APK 资产并补充 Release notes
+
+## 6. 发布后修复（v2.5.8）
+
+- 现象：切换方案后（或解锁/刷新设置重新挂载锚点时），锚点窗口被重新 addView 后位于悬浮胶囊窗口之上；当锚点与胶囊按钮重叠（例如切换方案后目标恰在胶囊下，或把胶囊拖到目标上），点击「启动」会先命中锚点窗口并弹出「手势 #N」微调面板，而不是开始运行。
+- 根因：`AnchorManager.attachAllAnchors()/attachSingleAnchor()` 重新挂载锚点窗口后未恢复控制栏置顶（`bringControlBarToFrontIfNeeded()` 仅覆盖少量路径）。
+- 修复：`AnchorManager` 记录实际新增窗口并在 `attachAllAnchors`/`attachSingleAnchor` 结束后调用 `windowHelper.bringControlBarToFrontIfNeeded()`，保证控制栏始终位于锚点之上；配合既有运行期点击穿透与胶囊自动避让，重复点击启动可正常开始连点。
+- 验证（Android 15 模拟器）：复现路径（打开悬浮窗 → 切换方案 preset_6→preset_3 → 拖胶囊覆盖锚点 → 点击启动）修复前弹出微调面板且 `clickingRunning=false`；修复后窗口顺序为 胶囊 #5 → 锚点 #6 → 销毁层 #7，点击启动后胶囊自动避让（[238,1680]→[32,1680]）、`clickingRunning=true`、播放期间无微调面板窗口；45 个 JVM 单测与 `lintDebug` 通过。
