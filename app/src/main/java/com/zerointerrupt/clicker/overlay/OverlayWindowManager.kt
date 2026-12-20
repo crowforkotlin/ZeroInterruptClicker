@@ -149,6 +149,73 @@ internal class OverlayWindowManager(
         }
     }
 
+    fun hasControlBarOverlap(points: List<Pair<Float, Float>>, marginPx: Float): Boolean {
+        val bar = controlBarView ?: return false
+        val lp = controlBarLp ?: return false
+        if (points.isEmpty()) return false
+        val w = if (bar.width > 0) bar.width else bar.getCurrentWidthPx()
+        val h = if (bar.height > 0) bar.height else bar.getCurrentHeightPx()
+        val rect = ControlBarLayoutMath.Rect(lp.x, lp.y, lp.x + w, lp.y + h)
+        return ControlBarLayoutMath.overlaps(rect, points, marginPx)
+    }
+
+    /**
+     * Moves the control capsule to the nearest position that does not cover any target point
+     * (plus [marginPx]). Returns true when the capsule was moved.
+     */
+    fun ensureControlBarAvoidsPoints(points: List<Pair<Float, Float>>, marginPx: Float): Boolean {
+        val bar = controlBarView ?: return false
+        val lp = controlBarLp ?: return false
+        if (points.isEmpty()) return false
+        val metrics = ShizukuController.getDisplayScreenMetrics(context)
+        val w = if (bar.width > 0) bar.width else bar.getCurrentWidthPx()
+        val h = if (bar.height > 0) bar.height else bar.getCurrentHeightPx()
+        val stepPx = maxOf((bar.getCollapsedHeightPx() / 2).coerceAtLeast((24f * density).roundToInt()), (20f * density).roundToInt())
+        val newPos = ControlBarLayoutMath.findAvoidingPosition(
+            screenW = metrics.widthPx,
+            screenH = metrics.heightPx,
+            barW = w,
+            barH = h,
+            currentX = lp.x,
+            currentY = lp.y,
+            points = points,
+            marginPx = marginPx,
+            edgeMarginPx = bar.getEdgeMarginPx(),
+            stepPx = stepPx,
+            topInsetPx = (16f * density).roundToInt(),
+            bottomInsetPx = (16f * density).roundToInt()
+        ) ?: return false
+        if (newPos.first == lp.x && newPos.second == lp.y) return false
+
+        cancelBarSprings()
+        cancelAutoCollapse()
+        barPosAnimator?.cancel()
+        barPosAnimator = null
+        if (isBarCollapsed) {
+            dockRight = newPos.first >= metrics.widthPx / 2
+            val edgeX = if (dockRight) (metrics.widthPx - w).coerceAtLeast(0) else 0
+            lp.x = edgeX
+            lp.y = newPos.second
+            bar.setDockRight(dockRight)
+            ClickConfigStore.saveControlBarCollapseState(context, true, dockRight)
+        } else {
+            dockRight = (newPos.first + w / 2) >= (metrics.widthPx / 2)
+            bar.setDockRight(dockRight)
+            lp.x = newPos.first
+            lp.y = newPos.second
+            ClickConfigStore.saveControlBarPosition(context, lp.x, lp.y)
+            ClickConfigStore.saveControlBarCollapseState(context, false, dockRight)
+        }
+        bar.syncWindowPosition(lp.x, lp.y)
+        try {
+            windowManager.updateViewLayout(bar, lp)
+        } catch (_: Throwable) {
+        }
+        host.onControlBarLayoutChanged()
+        scheduleAutoCollapse(IDLE_COLLAPSE_DELAY_MS)
+        return true
+    }
+
     fun applyThemeColors(colors: OverlayThemeColors) {
         controlBarView?.applyThemeColors(colors)
         bottomDismissView?.updateColors(colors)

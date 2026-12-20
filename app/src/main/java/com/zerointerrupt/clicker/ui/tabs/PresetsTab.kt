@@ -1965,9 +1965,9 @@ private fun PresetModeControlBar(
     onSelectMode: (ExecutionMode) -> Unit,
     onLoopClick: () -> Unit,
     onSpeedClick: () -> Unit,
+    modifier: Modifier = Modifier,
     loopBadge: String? = null,
     speedBadge: String? = null,
-    modifier: Modifier = Modifier,
     height: Dp = 38.dp
 ) {
     val cs = MaterialTheme.colorScheme
@@ -2729,7 +2729,7 @@ private fun PresetSingleDeckCard(
                 canDelete = canDelete,
                 screenWidthPx = screenWidthPx,
                 screenHeightPx = screenHeightPx,
-                fadeModifier = fadeModifier,
+                modifier = fadeModifier,
                 onToggleQuickTrigger = onToggleQuickTrigger,
                 onRename = onRename,
                 onSetGroup = onSetGroup,
@@ -3185,7 +3185,7 @@ private fun PresetGroupDeckUnit(
                                     canDelete = canDelete,
                                     screenWidthPx = screenWidthPx,
                                     screenHeightPx = screenHeightPx,
-                                    fadeModifier = cardFadeModifier,
+                                    modifier = cardFadeModifier,
                                     onToggleQuickTrigger = { onToggleQuickTrigger(preset) },
                                     onRename = { onRenamePreset(preset) },
                                     onSetGroup = { onSetPresetGroup(preset) },
@@ -3210,7 +3210,7 @@ private fun PresetGroupDeckUnit(
                                     isGroupSelected = isGroupSelected,
                                     softBadgeBg = softBadgeBg,
                                     softBadgeFg = softBadgeFg,
-                                    fadeModifier = cardFadeModifier,
+                                    modifier = cardFadeModifier,
                                     onExpandGroup = onExpandGroup,
                                     onRenameGroup = onRenameGroup,
                                     onUngroup = onUngroup
@@ -3241,7 +3241,7 @@ private fun BoxScope.StackedGroupBadgesOverlay(
     isGroupSelected: Boolean,
     softBadgeBg: Color,
     softBadgeFg: Color,
-    fadeModifier: Modifier,
+    modifier: Modifier,
     onExpandGroup: () -> Unit,
     onRenameGroup: () -> Unit,
     onUngroup: () -> Unit
@@ -3256,7 +3256,7 @@ private fun BoxScope.StackedGroupBadgesOverlay(
         modifier = Modifier
             .align(Alignment.TopStart)
             .padding(top = 9.dp, start = 9.dp, end = 40.dp)
-            .then(fadeModifier)
+            .then(modifier)
     ) {
         if (allGroupFrozen) {
             Surface(
@@ -3305,7 +3305,7 @@ private fun BoxScope.StackedGroupBadgesOverlay(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(top = 9.dp, end = 9.dp)
-            .then(fadeModifier)
+            .then(modifier)
     ) {
         Surface(
             shape = CircleShape,
@@ -3359,7 +3359,7 @@ private fun BoxScope.StackedGroupBadgesOverlay(
         isSelected = isGroupSelected,
         softBadgeBg = softBadgeBg,
         softBadgeFg = softBadgeFg,
-        fadeModifier = fadeModifier
+        modifier = modifier
     )
 }
 
@@ -3373,7 +3373,7 @@ private fun BoxScope.PresetCardOverlayContent(
     canDelete: Boolean,
     screenWidthPx: Int,
     screenHeightPx: Int,
-    fadeModifier: Modifier,
+    modifier: Modifier,
     onToggleQuickTrigger: () -> Unit,
     onRename: () -> Unit,
     onSetGroup: () -> Unit,
@@ -3411,7 +3411,7 @@ private fun BoxScope.PresetCardOverlayContent(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(top = 9.dp, start = 9.dp, end = 40.dp)
-                .then(fadeModifier)
+                .then(modifier)
         ) {
             if (preset.isFrozen) {
                 Surface(
@@ -3465,7 +3465,7 @@ private fun BoxScope.PresetCardOverlayContent(
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(top = 9.dp, end = 9.dp)
-            .then(fadeModifier)
+            .then(modifier)
     ) {
         Surface(
             shape = CircleShape,
@@ -3542,7 +3542,7 @@ private fun BoxScope.PresetCardOverlayContent(
         isSelected = isSelected,
         softBadgeBg = softBadgeBg,
         softBadgeFg = softBadgeFg,
-        fadeModifier = fadeModifier
+        modifier = modifier
     )
 }
 
@@ -3552,7 +3552,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PresetBottomRightBadge(
     isSelected: Boolean,
     softBadgeBg: Color,
     softBadgeFg: Color,
-    fadeModifier: Modifier
+    modifier: Modifier
 ) {
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -3571,7 +3571,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PresetBottomRightBadge(
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(start = 9.dp, end = 9.dp, bottom = 9.dp)
-            .then(fadeModifier),
+            .then(modifier),
         contentAlignment = Alignment.BottomEnd
     ) {
         if (flipRotation <= 90f) {

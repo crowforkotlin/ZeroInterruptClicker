@@ -835,13 +835,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mutate = { it.copy(hideOverlayFromCapture = enabled) },
                 notifyOverlay = true
             )
-            val isRoot = _uiState.value.authMode == ClickGlobalSettings.AUTH_MODE_ROOT
             showMessage(
-                when {
-                    !enabled -> "已关闭录屏隐身"
-                    isRoot -> "已开启录屏隐身：录屏与截屏将隐藏悬浮窗与锚点"
-                    else -> "已开启录屏隐身（需连接 Root 通道生效）"
-                }
+                if (enabled) "已开启录屏隐身：录屏与截屏将隐藏悬浮窗与锚点" else "已关闭录屏隐身"
             )
         },
         onCaptureDiagnosticSnapshot = { handleCaptureDiagnosticSnapshot() },

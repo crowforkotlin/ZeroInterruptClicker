@@ -228,10 +228,10 @@ class SmoothRoundedCornerShape(
 @Composable
 fun PresetMiniCanvas(
     preset: ClickPreset,
-    allPresets: List<ClickPreset> = listOf(preset),
     screenWidthPx: Int,
     screenHeightPx: Int,
     modifier: Modifier = Modifier,
+    allPresets: List<ClickPreset> = listOf(preset),
     drawOuterFrame: Boolean = true
 ) {
     val bezelColor = MaterialTheme.colorScheme.surfaceContainerHighest

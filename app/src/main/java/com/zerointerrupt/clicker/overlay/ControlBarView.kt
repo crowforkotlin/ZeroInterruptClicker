@@ -209,6 +209,7 @@ class ControlBarView(
 
         HighRefreshRateHelper.applyHighFrameRateCategory(this)
         applyThemeColors(initialColors)
+        updateActionContentDescriptions()
     }
 
     private var hasActiveTouch = false
@@ -418,6 +419,7 @@ class ControlBarView(
         isToolsExpandedState = expanded
         secondaryToolsContainer.visibility = if (expanded) View.VISIBLE else View.GONE
         footerExpandView.invalidate()
+        updateActionContentDescriptions()
     }
 
     private fun linearRamp(value: Float, edge0: Float, edge1: Float): Float =
@@ -507,6 +509,7 @@ class ControlBarView(
         headerCollapseView.invalidate()
         footerExpandView.invalidate()
         collapsedPillView.invalidate()
+        updateActionContentDescriptions()
     }
 
     fun setDockRight(dockRight: Boolean) {
@@ -520,6 +523,7 @@ class ControlBarView(
             headerCollapseView.invalidate()
             collapsedPillView.invalidate()
         }
+        updateActionContentDescriptions()
     }
 
     fun updateState(
@@ -594,6 +598,27 @@ class ControlBarView(
             freezeBg.setColor(neutralBg)
             freezeBtn.setColorFilter(neutralFg)
         }
+        updateActionContentDescriptions()
+    }
+
+    private fun updateActionContentDescriptions() {
+        playStopBtn.contentDescription = when {
+            runningState -> "停止运行"
+            frozenState -> "开始运行（悬浮窗已冻结）"
+            else -> "开始运行"
+        }
+        switchPresetBtn.contentDescription = if (totalPresetCount > 0 && activePresetIndex >= 0) {
+            "切换方案，当前第 ${activePresetIndex + 1} 个，共 $totalPresetCount 个"
+        } else {
+            "切换方案"
+        }
+        addBtn.contentDescription = "添加锚点"
+        removeBtn.contentDescription = "删除锚点"
+        lockBtn.contentDescription = if (lockedState) "解锁锚点以拖动调整" else "锁定锚点并点击穿透"
+        freezeBtn.contentDescription = if (frozenState) "解冻悬浮窗" else "冻结悬浮窗以屏蔽触发"
+        footerExpandView.contentDescription = if (isToolsExpandedState) "收起工具" else "展开工具"
+        headerCollapseView.contentDescription = if (dockRightState) "吸附到屏幕右边缘" else "吸附到屏幕左边缘"
+        collapsedPillView.contentDescription = "展开悬浮窗"
     }
 
     private fun statusLedColor(): Int = when {

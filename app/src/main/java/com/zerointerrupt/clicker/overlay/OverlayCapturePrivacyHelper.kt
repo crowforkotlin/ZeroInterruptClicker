@@ -207,7 +207,7 @@ object OverlayCapturePrivacyHelper {
                         if (wantSkip) "录屏隐身已生效 (${info.tag})" else "录屏隐身已关闭 (${info.tag})"
                     )
                 } else if (wantSkip) {
-                    AppLogStore.w("PRIVACY", "录屏隐身写入未成功 (${info.tag})，请确认已使用 Root 通道")
+                    AppLogStore.w("PRIVACY", "录屏隐身写入未成功 (${info.tag})，当前通道或系统版本可能不支持该能力")
                 }
             }
         }

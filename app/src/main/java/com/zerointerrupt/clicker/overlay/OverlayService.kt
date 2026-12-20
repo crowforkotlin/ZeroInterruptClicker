@@ -345,6 +345,9 @@ class OverlayService : Service(), ControlBarView.Listener {
                     anchorManager.setRuntimeClickThrough(enabled)
                 }
 
+                override fun avoidControlBarOverlap(): Boolean =
+                    avoidControlBarIfNeeded(showToast = true)
+
                 override fun dismissTunePanel() {
                     overlayWindowManager.dismissTunePanel()
                 }
@@ -740,18 +743,16 @@ class OverlayService : Service(), ControlBarView.Listener {
 
     private fun startForegroundWithNotification(scheduleRootRemoval: Boolean) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                setShowBadge(false)
-                enableVibration(false)
-                setSound(null, null)
-            }
-            nm.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            setShowBadge(false)
+            enableVibration(false)
+            setSound(null, null)
         }
+        nm.createNotificationChannel(channel)
 
         val openIntent = PendingIntent.getActivity(
             this,
@@ -859,6 +860,32 @@ class OverlayService : Service(), ControlBarView.Listener {
         }
     }
 
+    private fun currentAvoidanceTargetPoints(): List<Pair<Float, Float>> {
+        if (!normalOverlayAttached) return emptyList()
+        return anchorManager.buildExpandedDisplayEntries()
+            .map { it.target }
+            .filter { it.enabled }
+            .map { it.x.toFloat() to it.y.toFloat() }
+    }
+
+    private fun controlBarAvoidMarginPx(): Float = 44f * resources.displayMetrics.density
+
+    private fun avoidControlBarIfNeeded(showToast: Boolean): Boolean {
+        val points = currentAvoidanceTargetPoints()
+        if (points.isEmpty()) return false
+        val moved = overlayWindowManager.ensureControlBarAvoidsPoints(points, controlBarAvoidMarginPx())
+        if (moved && showToast) {
+            Toast.makeText(this, "悬浮胶囊已自动避让目标位置", Toast.LENGTH_SHORT).show()
+        }
+        return moved
+    }
+
+    private fun hasControlBarTargetOverlap(): Boolean {
+        val points = currentAvoidanceTargetPoints()
+        if (points.isEmpty()) return false
+        return overlayWindowManager.hasControlBarOverlap(points, controlBarAvoidMarginPx())
+    }
+
     private fun replaceTargetsWithActivePreset() {
         val preset = ClickConfigStore.getActivePreset(this)
         activePresetId = preset.id
@@ -874,6 +901,7 @@ class OverlayService : Service(), ControlBarView.Listener {
         anchorManager.attachAllAnchors()
         overlayWindowManager.refreshControlBarState()
         playbackController.syncTargetTriggerConfig()
+        avoidControlBarIfNeeded(showToast = false)
     }
 
     private fun persistCurrentTargets() {
@@ -1094,6 +1122,14 @@ class OverlayService : Service(), ControlBarView.Listener {
 
     override fun onDragEnd(shouldDestroy: Boolean) {
         overlayWindowManager.onDragEnd(shouldDestroy)
+        if (shouldDestroy || !normalOverlayAttached) return
+        if (overlayWindowManager.isBarCollapsed) return
+        if (!hasControlBarTargetOverlap()) return
+        if (playbackController.isClicking) {
+            avoidControlBarIfNeeded(showToast = true)
+        } else {
+            Toast.makeText(this, "悬浮胶囊遮挡锚点，运行时将自动避让", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onTogglePlayStop() {

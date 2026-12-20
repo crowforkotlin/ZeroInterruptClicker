@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -464,5 +465,215 @@ class ClickConfigStoreTest {
         assertFalse(reset.autoLockOnStart)
         assertFalse(reset.autoCollapseBar)
         assertTrue(reset.showMacroTrajectories)
+    }
+
+    @Test
+    fun importPresetFromJson_parsesValidAndRejectsInvalid() {
+        val ctx = newContext()
+        val json = """{"name":"J1","executionMode":1,"presetLoopCount":2,"playbackSpeed":1.5,"groupName":"G","targets":[{"id":1,"x":100,"y":200,"actionType":0,"triggerTargetZone":false},{"id":2,"x":300,"y":400,"actionType":1,"endX":500,"endY":400,"swipeDurationMs":250}]}"""
+        val p = ClickConfigStore.importPresetFromJson(ctx, json, 1080, 2400)
+        assertNotNull(p)
+        assertEquals("J1", p!!.name)
+        assertEquals(ExecutionMode.SEQUENTIAL, p.executionMode)
+        assertEquals(2, p.presetLoopCount)
+        assertEquals(1.5f, p.playbackSpeed, 1e-4f)
+        assertEquals("G", p.groupName)
+        assertEquals(2, p.targets.size)
+        assertEquals(ActionType.TAP, p.targets[0].actionType)
+        assertFalse(p.targets[0].triggerTargetZone)
+        assertEquals(ActionType.SWIPE, p.targets[1].actionType)
+        assertEquals(500f, p.targets[1].endX, 1e-3f)
+        assertEquals(p.id, ClickConfigStore.getActivePresetId(ctx))
+
+        assertNull(ClickConfigStore.importPresetFromJson(ctx, "not json", 1080, 2400))
+        assertNull(ClickConfigStore.importPresetFromJson(ctx, "   ", 1080, 2400))
+    }
+
+    @Test
+    fun importPresetsBatch_remapsSubPresetReferencesAndActive() {
+        val ctx = newContext()
+        val bundle = """{"schema":"zerointerrupt.presets.bundle.v1","activePresetId":"old_main","presets":[{"id":"old_main","name":"M","executionMode":1,"presetLoopCount":3,"playbackSpeed":1.5,"isFrozen":false,"groupName":"G","targets":[{"id":1,"x":10,"y":20,"actionType":3,"refPresetId":"old_sub"},{"id":2,"x":30,"y":40,"actionType":0}]},{"id":"old_sub","name":"M.1","executionMode":0,"isFrozen":true,"parentPresetId":"old_main","targets":[{"id":1,"x":50,"y":60,"actionType":0}]}]}"""
+        val imported = ClickConfigStore.importPresetsBatchFromJson(ctx, bundle, 1080, 2400)
+        assertEquals(2, imported.size)
+        val presets = ClickConfigStore.loadPresets(ctx)
+        val main = presets.first { it.name == "M" }
+        val sub = presets.first { it.name == "M.1" }
+        assertEquals(main.id, sub.parentPresetId)
+        assertTrue(sub.isFrozen)
+        assertEquals(sub.id, main.targets.first { it.actionType == ActionType.SUB_PRESET }.refPresetId)
+        assertEquals("G", main.groupName)
+        assertEquals(3, main.presetLoopCount)
+        assertEquals(1.5f, main.playbackSpeed, 1e-4f)
+        assertEquals(main.id, ClickConfigStore.getActivePresetId(ctx))
+
+        assertTrue(ClickConfigStore.importPresetsBatchFromJson(ctx, "bad json", 1080, 2400).isEmpty())
+    }
+
+    @Test
+    fun exportBundle_importIntoFreshContextRoundTripsStructure() {
+        val ctx = newContext()
+        val sub = ClickPreset(
+            id = "local_sub",
+            name = "Tree.1",
+            executionMode = ExecutionMode.CONCURRENT,
+            isFrozen = true,
+            targets = mutableListOf(ClickTarget(id = 1, index = 1, x = 10f, y = 20f))
+        )
+        val main = ClickPreset(
+            id = "local_main",
+            name = "Tree",
+            executionMode = ExecutionMode.SEQUENTIAL,
+            presetLoopCount = 2,
+            playbackSpeed = 1.5f,
+            targets = mutableListOf(
+                ClickTarget(
+                    id = 1, index = 1, x = 5f, y = 6f,
+                    actionType = ActionType.SUB_PRESET, refPresetId = "local_sub"
+                ),
+                ClickTarget(id = 2, index = 2, x = 30f, y = 40f)
+            )
+        )
+        ClickConfigStore.createPresetBatchAndActivate(ctx, listOf(sub), main)
+        val bundle = ClickConfigStore.exportPresetsBundleToJson(
+            ClickConfigStore.loadPresets(ctx),
+            ClickConfigStore.getActivePresetId(ctx)
+        )
+        val ctx2 = newContext()
+        val imported = ClickConfigStore.importPresetsBatchFromJson(ctx2, bundle, 1080, 2400)
+        assertEquals(3, imported.size)
+        val tree = ClickConfigStore.loadPresets(ctx2).first { it.name == "Tree" }
+        val child = ClickConfigStore.loadPresets(ctx2).first { it.name == "Tree.1" }
+        assertEquals(tree.id, child.parentPresetId)
+        assertTrue(child.isFrozen)
+        assertEquals(child.id, tree.targets.first { it.actionType == ActionType.SUB_PRESET }.refPresetId)
+        assertEquals(2, tree.presetLoopCount)
+        assertEquals(1.5f, tree.playbackSpeed, 1e-4f)
+        assertEquals(tree.id, ClickConfigStore.getActivePresetId(ctx2))
+    }
+
+    @Test
+    fun importPresetFromScript_parsesTemplateAndCustomLines() {
+        val ctx = newContext()
+        val template = ClickConfigStore.importPresetFromScript(
+            ctx, ClickConfigStore.SCRIPT_TEMPLATE_EXAMPLE, 1080, 2400
+        )
+        assertNotNull(template)
+        assertEquals("脚本方案", template!!.name)
+        assertEquals(ExecutionMode.SEQUENTIAL, template.executionMode)
+        assertEquals(1, template.presetLoopCount)
+        assertEquals(3, template.targets.size)
+        assertEquals(listOf(ActionType.HOLD, ActionType.HOLD, ActionType.SWIPE), template.targets.map { it.actionType })
+        assertEquals(540f, template.targets[0].x, 0.5f)
+        assertEquals(600L, template.targets[1].pressDurationMs)
+        assertEquals(800f, template.targets[2].endX, 0.5f)
+        assertEquals(280L, template.targets[2].swipeDurationMs)
+
+        val custom = "# name: Custom\n# mode: conc\n# loop: 2\nclick 100 200 3\nwait 50\nswipe 10 20 30 40 100 10 2\n"
+        val p2 = ClickConfigStore.importPresetFromScript(ctx, custom, 1080, 2400)
+        assertNotNull(p2)
+        assertEquals("Custom", p2!!.name)
+        assertEquals(ExecutionMode.CONCURRENT, p2.executionMode)
+        assertEquals(2, p2.presetLoopCount)
+        assertEquals(2, p2.targets.size)
+        assertEquals(ActionType.TAP, p2.targets[0].actionType)
+        assertEquals(3, p2.targets[0].repeatCount)
+        assertEquals(50L, p2.targets[0].intervalMs)
+        assertEquals(ActionType.SWIPE, p2.targets[1].actionType)
+        assertEquals(10L, p2.targets[1].intervalMs)
+        assertEquals(100L, p2.targets[1].swipeDurationMs)
+        assertEquals(2, p2.targets[1].repeatCount)
+
+        assertNull(ClickConfigStore.importPresetFromScript(ctx, "bogus 1 2", 1080, 2400))
+    }
+
+    @Test
+    fun deletePreset_cascadesFrozenChildPresetsAndKeepsOthers() {
+        val ctx = newContext()
+        val sub = ClickPreset(
+            id = "local_sub",
+            name = "Main.1",
+            executionMode = ExecutionMode.CONCURRENT,
+            isFrozen = true,
+            targets = mutableListOf(ClickTarget(id = 1, index = 1, x = 10f, y = 20f))
+        )
+        val main = ClickPreset(
+            id = "local_main",
+            name = "Main",
+            executionMode = ExecutionMode.SEQUENTIAL,
+            targets = mutableListOf(
+                ClickTarget(
+                    id = 1, index = 1, x = 5f, y = 6f,
+                    actionType = ActionType.SUB_PRESET, refPresetId = "local_sub"
+                )
+            )
+        )
+        val createdMain = ClickConfigStore.createPresetBatchAndActivate(ctx, listOf(sub), main)
+        val other = ClickConfigStore.createPreset(ctx, name = "Other")
+        val childId = ClickConfigStore.loadPresets(ctx).first { it.parentPresetId == createdMain.id }.id
+
+        assertTrue(ClickConfigStore.deletePreset(ctx, createdMain.id))
+        val remaining = ClickConfigStore.loadPresets(ctx)
+        assertTrue(remaining.none { it.id == createdMain.id })
+        assertTrue(remaining.none { it.id == childId })
+        assertTrue(remaining.any { it.id == other.id })
+    }
+
+    @Test
+    fun renamePreset_updatesFrozenChildNames() {
+        val ctx = newContext()
+        val sub = ClickPreset(
+            id = "local_sub",
+            name = "Main.1",
+            executionMode = ExecutionMode.CONCURRENT,
+            isFrozen = true,
+            targets = mutableListOf(ClickTarget(id = 1, index = 1, x = 10f, y = 20f))
+        )
+        val main = ClickPreset(
+            id = "local_main",
+            name = "Main",
+            executionMode = ExecutionMode.SEQUENTIAL,
+            targets = mutableListOf(
+                ClickTarget(
+                    id = 1, index = 1, x = 5f, y = 6f,
+                    actionType = ActionType.SUB_PRESET, refPresetId = "local_sub"
+                )
+            )
+        )
+        val createdMain = ClickConfigStore.createPresetBatchAndActivate(ctx, listOf(sub), main)
+        assertTrue(ClickConfigStore.renamePreset(ctx, createdMain.id, "Renamed"))
+        val child = ClickConfigStore.loadPresets(ctx).first { it.parentPresetId == createdMain.id }
+        assertEquals("Renamed.1", child.name)
+    }
+
+    @Test
+    fun quickTriggerConfig_defaultsToSafeAreaAndPersistsOverrides() {
+        val ctx = newContext()
+        val defaults = ClickConfigStore.loadQuickTriggerConfig(ctx, "preset_x")
+        assertEquals(0.84f, defaults.normX, 1e-4f)
+        assertEquals(0.78f, defaults.normY, 1e-4f)
+        val modelDefault = PresetQuickTriggerConfig(presetId = "p")
+        assertEquals(0.84f, modelDefault.normX, 1e-4f)
+        assertEquals(0.78f, modelDefault.normY, 1e-4f)
+
+        ClickConfigStore.saveQuickTriggerConfig(
+            ctx, defaults.copy(normX = 0.3f, normY = 0.6f, sizeDp = 48, shapeMode = PresetQuickTriggerConfig.SHAPE_CIRCLE)
+        )
+        val loaded = ClickConfigStore.loadQuickTriggerConfig(ctx, "preset_x")
+        assertEquals(0.3f, loaded.normX, 1e-4f)
+        assertEquals(0.6f, loaded.normY, 1e-4f)
+        assertEquals(48, loaded.sizeDp)
+        assertEquals(PresetQuickTriggerConfig.SHAPE_CIRCLE, loaded.shapeMode)
+    }
+
+    @Test
+    fun clickTarget_remapToScreenPreservesNormalizedPosition() {
+        val t = ClickTarget(id = 1, index = 1, x = 356f, y = 1901f)
+        t.setStartPixel(356f, 1901f, 1080, 2400)
+        t.remapToScreen(720, 1280)
+        assertEquals(356f / 1079f * 719f, t.x, 0.75f)
+        assertEquals(1901f / 2399f * 1279f, t.y, 0.75f)
+        t.remapToScreen(1080, 2400)
+        assertEquals(356f, t.x, 0.75f)
+        assertEquals(1901f, t.y, 0.75f)
     }
 }

@@ -1063,6 +1063,7 @@ private class PresetTriggerBubbleView(
         this.config = config
         this.colors = colors
         this.isRunning = isRunning
+        contentDescription = "方案「$name」悬浮触发键，" + if (isRunning) "运行中，点按停止" else "点按启停"
         statusDot.updateColors(colors)
         statusDot.setRunning(isRunning, animate = false)
         applyLayoutAndStyle()

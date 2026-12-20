@@ -706,6 +706,7 @@ private class MaxHeightScrollView(
     context: Context,
     var maxHeightPx: Int
 ) : ScrollView(context) {
+    constructor(context: Context) : this(context, 0)
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val mode = MeasureSpec.getMode(heightMeasureSpec)
         val size = MeasureSpec.getSize(heightMeasureSpec)
@@ -930,43 +931,65 @@ private class RecordPreviewOverlayView(
         }
         bodyContent.addView(loopRow)
 
-        // Speed multiplier row (0.5x ~ 2x)
-        val speedRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        // Speed multiplier chips (0.25x ~ 4x, two rows)
+        val speedSection = LinearLayout(context).apply {
+            orientation = VERTICAL
             setPadding(0, 0, 0, (8f * d).roundToInt())
         }
-        speedRow.addView(
+        speedSection.addView(
             TextView(context).apply {
                 text = "播放倍速"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTextColor(themeColors.onSurfaceVariant)
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             }
         )
         val speedChips = mutableListOf<Pair<Float, TextView>>()
-        listOf(0.5f to "0.5x", 0.75f to "0.75x", 1.0f to "1x", 1.5f to "1.5x", 2.0f to "2x").forEach { (spd, label) ->
-            val chip = TextView(context).apply {
-                text = label
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setPadding((8f * d).roundToInt(), (5f * d).roundToInt(), (8f * d).roundToInt(), (5f * d).roundToInt())
-                setOnClickListener {
-                    selectedSpeed = spd
-                    speedChips.forEach { (v, c) -> styleLoopChip(c, v == selectedSpeed) }
-                    refreshSummary()
-                }
+        val speedOptions = listOf(
+            0.25f to "0.25x",
+            0.5f to "0.5x",
+            0.75f to "0.75x",
+            1.0f to "1x",
+            1.5f to "1.5x",
+            2.0f to "2x",
+            3.0f to "3x",
+            4.0f to "4x"
+        )
+        speedOptions.chunked(4).forEachIndexed { rowIndex, rowItems ->
+            val chipRow = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, if (rowIndex == 0) (4f * d).roundToInt() else 0, 0, 0)
             }
-            styleLoopChip(chip, spd == selectedSpeed)
-            speedChips += spd to chip
-            speedRow.addView(
-                chip,
-                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = (4f * d).roundToInt()
+            rowItems.forEachIndexed { index, (spd, label) ->
+                val chip = TextView(context).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setPadding((6f * d).roundToInt(), (5f * d).roundToInt(), (6f * d).roundToInt(), (5f * d).roundToInt())
+                    setOnClickListener {
+                        selectedSpeed = spd
+                        speedChips.forEach { (v, c) -> styleLoopChip(c, v == selectedSpeed) }
+                        refreshSummary()
+                    }
                 }
+                styleLoopChip(chip, spd == selectedSpeed)
+                speedChips += spd to chip
+                chipRow.addView(
+                    chip,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = if (index == 0) 0 else (4f * d).roundToInt()
+                    }
+                )
+            }
+            speedSection.addView(
+                chipRow,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
             )
         }
-        bodyContent.addView(speedRow)
+        bodyContent.addView(speedSection)
 
         // Trim leading/trailing blank toggle row
         val totalBlankMs = leadBlankMs + tailBlankMs
@@ -1384,43 +1407,65 @@ private class RawMacroPreviewOverlayView(
         }
         bodyContent.addView(loopRow)
 
-        // Speed multiplier row (0.5x ~ 2x)
-        val speedRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        // Speed multiplier chips (0.25x ~ 4x, two rows)
+        val speedSection = LinearLayout(context).apply {
+            orientation = VERTICAL
             setPadding(0, 0, 0, (8f * d).roundToInt())
         }
-        speedRow.addView(
+        speedSection.addView(
             TextView(context).apply {
                 text = "播放倍速"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTextColor(themeColors.onSurfaceVariant)
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             }
         )
         val speedChips = mutableListOf<Pair<Float, TextView>>()
-        listOf(0.5f to "0.5x", 0.75f to "0.75x", 1.0f to "1x", 1.5f to "1.5x", 2.0f to "2x").forEach { (spd, label) ->
-            val chip = TextView(context).apply {
-                text = label
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setPadding((8f * d).roundToInt(), (5f * d).roundToInt(), (8f * d).roundToInt(), (5f * d).roundToInt())
-                setOnClickListener {
-                    selectedSpeed = spd
-                    speedChips.forEach { (v, c) -> styleLoopChip(c, v == selectedSpeed) }
-                    refreshSummary()
-                }
+        val speedOptions = listOf(
+            0.25f to "0.25x",
+            0.5f to "0.5x",
+            0.75f to "0.75x",
+            1.0f to "1x",
+            1.5f to "1.5x",
+            2.0f to "2x",
+            3.0f to "3x",
+            4.0f to "4x"
+        )
+        speedOptions.chunked(4).forEachIndexed { rowIndex, rowItems ->
+            val chipRow = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, if (rowIndex == 0) (4f * d).roundToInt() else 0, 0, 0)
             }
-            styleLoopChip(chip, spd == selectedSpeed)
-            speedChips += spd to chip
-            speedRow.addView(
-                chip,
-                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = (4f * d).roundToInt()
+            rowItems.forEachIndexed { index, (spd, label) ->
+                val chip = TextView(context).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setPadding((6f * d).roundToInt(), (5f * d).roundToInt(), (6f * d).roundToInt(), (5f * d).roundToInt())
+                    setOnClickListener {
+                        selectedSpeed = spd
+                        speedChips.forEach { (v, c) -> styleLoopChip(c, v == selectedSpeed) }
+                        refreshSummary()
+                    }
                 }
+                styleLoopChip(chip, spd == selectedSpeed)
+                speedChips += spd to chip
+                chipRow.addView(
+                    chip,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = if (index == 0) 0 else (4f * d).roundToInt()
+                    }
+                )
+            }
+            speedSection.addView(
+                chipRow,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
             )
         }
-        bodyContent.addView(speedRow)
+        bodyContent.addView(speedSection)
 
         // Trim leading/trailing blank toggle row
         val totalBlankMs = summary.leadBlankMs + summary.tailBlankMs

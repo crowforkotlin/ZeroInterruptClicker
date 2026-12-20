@@ -24,6 +24,14 @@ import kotlin.math.roundToInt
  * update local Paint state and call invalidate() only.
  */
 @SuppressLint("ViewConstructor")
+private val ANCHOR_COLOR_DISABLED = 0xFF64748B.toInt()
+private val ANCHOR_COLOR_RUNNING = 0xFF00E676.toInt()
+private val ANCHOR_COLOR_SELECTED = 0xFFFFB300.toInt()
+private val ANCHOR_COLOR_SWIPE = 0xFF7C4DFF.toInt()
+private val ANCHOR_COLOR_HOLD = 0xFFFF9100.toInt()
+private val ANCHOR_COLOR_TAP = 0xFF00E5FF.toInt()
+
+@SuppressLint("ViewConstructor")
 class AnchorPointView(
     context: Context,
     val targetId: Int,
@@ -55,6 +63,9 @@ class AnchorPointView(
     private var locked: Boolean = false
     private var running: Boolean = false
     private var selected: Boolean = false
+    private var endHandleDashEffect: DashPathEffect? = null
+    private val textMetrics = Paint.FontMetrics()
+    private val subBadgeMetrics = Paint.FontMetrics()
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downRawX = 0f
@@ -140,6 +151,7 @@ class AnchorPointView(
         jitterRingPaint.strokeWidth = (1.1f * s).coerceAtLeast(0.9f) * d
         textPaint.textSize = (if (isEndHandle) 11f else 13f) * s * d
         subBadgePaint.textSize = 8.5f * s * d
+        endHandleDashEffect = DashPathEffect(floatArrayOf(4f * s * d, 3f * s * d), 0f)
     }
 
     fun setVisualState(
@@ -158,6 +170,19 @@ class AnchorPointView(
         this.locked = isLocked
         this.running = isRunning
         this.selected = isSelected
+        val actionLabel = when (action) {
+            ActionType.SWIPE -> "滑动"
+            ActionType.HOLD -> "按住点击"
+            ActionType.SUB_PRESET -> "并发子方案"
+            else -> "连点"
+        }
+        contentDescription = buildString {
+            append(if (isEndHandle) "滑动终点" else "锚点 #$index")
+            append("，$actionLabel")
+            append(if (enabled) "" else "，已禁用")
+            append(if (isLocked) "，已锁定" else "，可拖动")
+            if (isRunning) append("，运行中")
+        }
         invalidate()
     }
 
@@ -173,12 +198,12 @@ class AnchorPointView(
         val s = sizeScale
 
         val accentColor = when {
-            !targetEnabled -> Color.parseColor("#64748B")
-            running -> Color.parseColor("#00E676")
-            selected && !locked -> Color.parseColor("#FFB300")
-            actionType == ActionType.SWIPE -> Color.parseColor("#7C4DFF")
-            actionType == ActionType.HOLD -> Color.parseColor("#FF9100")
-            else -> Color.parseColor("#00E5FF")
+            !targetEnabled -> ANCHOR_COLOR_DISABLED
+            running -> ANCHOR_COLOR_RUNNING
+            selected && !locked -> ANCHOR_COLOR_SELECTED
+            actionType == ActionType.SWIPE -> ANCHOR_COLOR_SWIPE
+            actionType == ActionType.HOLD -> ANCHOR_COLOR_HOLD
+            else -> ANCHOR_COLOR_TAP
         }
 
         val alphaScale = if (locked) (if (running) 0.52f else 0.72f) else 0.95f
@@ -190,15 +215,15 @@ class AnchorPointView(
             outerRingPaint.color = accentColor
             outerRingPaint.alpha = (255 * alphaScale).roundToInt()
             outerRingPaint.strokeWidth = ((if (selected && !locked) 2.6f else 2.0f) * s).coerceAtLeast(1.4f) * d
-            outerRingPaint.pathEffect = DashPathEffect(floatArrayOf(4f * s * d, 3f * s * d), 0f)
+            outerRingPaint.pathEffect = endHandleDashEffect
 
             canvas.drawCircle(cx, cy, r, fillPaint)
             canvas.drawCircle(cx, cy, r, outerRingPaint)
             outerRingPaint.pathEffect = null
 
             textPaint.alpha = (255 * alphaScale).roundToInt()
-            val fm = textPaint.fontMetrics
-            val ty = cy - (fm.ascent + fm.descent) * 0.5f
+            textPaint.getFontMetrics(textMetrics)
+            val ty = cy - (textMetrics.ascent + textMetrics.descent) * 0.5f
             canvas.drawText("终", cx, ty, textPaint)
             return
         }
@@ -240,8 +265,8 @@ class AnchorPointView(
         canvas.drawCircle(cx, cy, (2.2f * s).coerceAtLeast(1.5f) * d, badgeBgPaint)
 
         textPaint.alpha = (255 * alphaScale).roundToInt()
-        val fontMetrics = textPaint.fontMetrics
-        val textY = cy - (fontMetrics.ascent + fontMetrics.descent) * 0.5f
+        textPaint.getFontMetrics(textMetrics)
+        val textY = cy - (textMetrics.ascent + textMetrics.descent) * 0.5f
         canvas.drawText(indexNumber.toString(), cx, textY, textPaint)
 
         if (actionType != ActionType.TAP && !locked) {
@@ -251,8 +276,8 @@ class AnchorPointView(
             badgeBgPaint.color = accentColor
             badgeBgPaint.alpha = 235
             canvas.drawCircle(bx, by, 6.2f * s * d, badgeBgPaint)
-            val sfm = subBadgePaint.fontMetrics
-            canvas.drawText(tag, bx, by - (sfm.ascent + sfm.descent) * 0.5f, subBadgePaint)
+            subBadgePaint.getFontMetrics(subBadgeMetrics)
+            canvas.drawText(tag, bx, by - (subBadgeMetrics.ascent + subBadgeMetrics.descent) * 0.5f, subBadgePaint)
         }
     }
 

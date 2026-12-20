@@ -48,6 +48,7 @@ internal class MacroPlaybackController(
         fun getControlBarExcludeRect(): IntArray
         fun applyLockMode(locked: Boolean)
         fun setAnchorsRuntimeClickThrough(enabled: Boolean)
+        fun avoidControlBarOverlap(): Boolean
         fun dismissTunePanel()
         fun refreshAnchorVisuals()
         fun refreshControlBarState()
@@ -83,6 +84,7 @@ internal class MacroPlaybackController(
      */
     private fun enterInjectionClickThrough() {
         if (!host.normalOverlayAttached) return
+        host.avoidControlBarOverlap()
         host.dismissTunePanel()
         host.setAnchorsRuntimeClickThrough(true)
     }
